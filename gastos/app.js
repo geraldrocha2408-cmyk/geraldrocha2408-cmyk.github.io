@@ -386,7 +386,7 @@ function pintarResumen() {
     <div class="person" data-p="${esc(x.p.nombre)}"><div class="ini">${esc(x.p.nombre.replace(/^(Doña|Don)\s+/i, '').charAt(0).toUpperCase())}</div><div class="n">${esc(x.p.nombre)}</div>
     <div class="v">${textoMontos(x.ec.final)}<small>periodo: ${textoMontos(x.ec.gastos)}${(x.ec.abonos.NIO || x.ec.abonos.USD) ? ' · abonó ' + textoMontos(x.ec.abonos) : ''}</small></div><div>›</div></div>`).join('')
     : '<div class="empty">Nadie te debe nada en este periodo.</div>';
-  $$('#resPersonas .person').forEach(d => d.onclick = () => { state.detalle = d.dataset.p; pintarDetalle(); window.scrollTo(0, 0); });
+  $$('#resPersonas .person').forEach(d => d.onclick = () => { state.detalle = d.dataset.p; state.detPer = 'pend'; pintarDetalle(); window.scrollTo(0, 0); });
   $('#btnXlsTodos').onclick = () => conEspera($('#btnXlsTodos'), () => excelTodos(filas.map(x => ({ nombre: x.p.nombre, ec: x.ec })), desde, hasta, etiquetaModo()), 'Excel descargado ✓');
   $('#btnMailTodos').onclick = () => enviarCorreo($('#btnMailTodos'), '', desde, hasta);
 
@@ -418,13 +418,26 @@ function pintarResumen() {
   $$('#resQuien .person').forEach(d => d.onclick = () => { irA('movs'); $('#mQuien').value = d.dataset.q; pintarMovs(); });
 }
 
-function linkPublico(p, desde, hasta) {
+// Movimientos desde la última vez que la persona quedó en cero (lo que forma su deuda actual).
+function pendienteDe(lista) {
+  const ord = lista.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || String(a.creado || '').localeCompare(String(b.creado || '')));
+  let n = 0, u = 0, ini = 0;
+  ord.forEach((m, i) => {
+    const s = (m.tipo === 'abono' ? -1 : 1) * (Number(m.monto) || 0);
+    if (m.moneda === 'USD') u += s; else n += s;
+    if (Math.abs(n) < 0.01 && Math.abs(u) < 0.01) ini = i + 1;
+  });
+  const periodo = ord.slice(ini);
+  return { anterior: { NIO: 0, USD: 0 }, periodo, gastos: sumar(periodo, 'gasto'), abonos: sumar(periodo, 'abono'), final: saldo(ord) };
+}
+
+function linkPublico(p, desde, hasta, corteK) {
   const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
   let u = base + 'resumen.html?t=' + encodeURIComponent(p.token);
   if (desde) u += '&d=' + desde;
   if (hasta) u += '&h=' + hasta;
   if (state.modo !== 'general') u += '&b=' + state.modo;
-  const k = corteActivo(); if (k) u += '&c=' + encodeURIComponent(k) + '&cd=' + diaCorte(state.modo);
+  const k = corteK === undefined ? corteActivo() : corteK; if (k) u += '&c=' + encodeURIComponent(k) + '&cd=' + diaCorte(state.modo);
   if (!window.APP_CONFIG.url && cfg().url) u += '&u=' + encodeURIComponent(cfg().url);
   return u;
 }
@@ -433,27 +446,41 @@ function pintarDetalle() {
   const p = state.datos.personas.find(x => x.nombre === state.detalle);
   if (!p) { state.detalle = null; return pintarResumen(); }
   $('#resLista').classList.add('hidden'); $('#resDetalle').classList.remove('hidden');
-  const desde = $('#rDesde').value, hasta = $('#rHasta').value;
-  const ec = ecDe(movsModo().filter(m => m.persona === p.nombre), desde, hasta);
-  const etq = etiquetaModo();
+  const lista = movsModo().filter(m => m.persona === p.nombre);
+  const kRes = corteActivo();
+  const ops = [['pend', 'Todo lo que debe']];
+  if (kRes) ops.push(['res', etqPago(kRes).replace(/^\w+ · /, '')]);
+  ops.push(['mes', 'Lo que va del mes'], ['mesAnt', 'Mes pasado'], ['30', 'Últimos 30 días'], ['todo', 'Todo el historial']);
+  if (!ops.some(o => o[0] === state.detPer)) state.detPer = 'pend';
+  $('#detPer').innerHTML = ops.map(o => `<button class="chip ${o[0] === state.detPer ? 'on' : ''}" data-p="${o[0]}">${o[1]}</button>`).join('');
+  $$('#detPer .chip').forEach(c => c.onclick = () => { state.detPer = c.dataset.p; pintarDetalle(); });
+  let desde = '', hasta = '', ec, corteK = '';
+  if (state.detPer === 'pend') { ec = pendienteDe(lista); desde = ec.periodo.length ? ec.periodo[0].fecha : ''; }
+  else if (state.detPer === 'res') { corteK = kRes; desde = $('#rDesde').value; hasta = $('#rHasta').value; ec = estadoCuenta(lista, kRes, kRes, '_c'); }
+  else { if (state.detPer !== 'todo') [desde, hasta] = rango(state.detPer); ec = estadoCuenta(lista, desde, hasta); }
+  const etq = corteK ? etqPago(corteK) : state.modo === 'general' ? '' : 'Tarjetas ' + state.modo;
   $('#detNombre').textContent = p.nombre + (etq ? ' · ' + etq : '');
+  $('#detPerNota').textContent = state.detPer === 'pend'
+    ? (ec.periodo.length ? 'Todo lo que forma su deuda actual, desde ' + fechaLarga(desde) + '.' : 'No debe nada. ✓')
+    : state.detPer === 'todo' ? 'Todos sus movimientos.' : 'Del ' + fechaLarga(desde) + ' al ' + fechaLarga(hasta) + '.';
   const kv = [];
   if (ec.anterior.NIO || ec.anterior.USD) kv.push(['Saldo anterior', textoMontos(ec.anterior)]);
-  kv.push(['Gastos del periodo', textoMontos(ec.gastos)]);
-  if (ec.abonos.NIO || ec.abonos.USD) kv.push(['Abonos del periodo', '− ' + textoMontos(ec.abonos)]);
+  const sufijo = state.detPer === 'pend' || state.detPer === 'todo' ? '' : ' del periodo';
+  kv.push(['Gastos' + sufijo, textoMontos(ec.gastos)]);
+  if (ec.abonos.NIO || ec.abonos.USD) kv.push(['Abonos' + sufijo, '− ' + textoMontos(ec.abonos)]);
   $('#detTotales').innerHTML = kv.map(k => `<div class="kv"><span>${k[0]}</span><span>${k[1]}</span></div>`).join('')
     + `<div class="kv total"><span>Saldo pendiente</span><span>${textoMontos(ec.final)}</span></div>`;
   $('#detLista').innerHTML = ec.periodo.length ? ec.periodo.slice().reverse().map(m => filaMov(m, false, true)).join('')
     : '<li class="empty" style="display:block">Sin movimientos en este periodo.</li>';
-  const link = esDemo() ? '' : linkPublico(p, desde, hasta);
+  const link = esDemo() ? '' : linkPublico(p, desde, hasta, corteK);
   const texto = textoWhatsApp(p.nombre, ec, desde, hasta, link, etq);
   $('#detTexto').textContent = texto;
   $('#btnWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
   $('#btnCopiar').onclick = () => copiar(texto, 'Texto copiado');
   $('#btnImg').onclick = () => conEspera($('#btnImg'), () => compartirImagen(p.nombre, ec, desde, hasta, etq), r => r === 'descargado' ? 'Imagen descargada ✓ (búscala en Descargas)' : r === 'compartido' ? 'Listo ✓' : '');
   $('#btnXls').onclick = () => conEspera($('#btnXls'), () => excelPersona(p.nombre, ec, desde, hasta, etq), 'Excel descargado ✓');
-  $('#btnMail').onclick = () => enviarCorreo($('#btnMail'), p.nombre, desde, hasta);
-  $('#btnLink').onclick = () => esDemo() ? toast('En modo demo no hay link público') : copiar(linkPublico(p, desde, hasta), 'Link copiado');
+  $('#btnMail').onclick = () => enviarCorreo($('#btnMail'), p.nombre, desde, hasta, corteK, etq);
+  $('#btnLink').onclick = () => esDemo() ? toast('En modo demo no hay link público') : copiar(link, 'Link copiado');
 }
 
 async function conEspera(btn, fn, ok) {
@@ -463,13 +490,13 @@ async function conEspera(btn, fn, ok) {
   btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = html;
 }
 
-async function enviarCorreo(btn, persona, desde, hasta) {
+async function enviarCorreo(btn, persona, desde, hasta, corteK, etq) {
   if (esDemo()) return toast('En modo demo no se puede enviar correo');
-  const etq = etiquetaModo();
+  if (corteK === undefined) { corteK = corteActivo() || ''; etq = etiquetaModo(); }
   if (!confirm('Se enviará el resumen' + (persona ? ' de ' + persona : ' de todos') + (etq ? ' (' + etq + ')' : '') + ' a tu correo y se guardará una copia en tu Google Drive. ¿Continuar?')) return;
   await conEspera(btn, async () => {
     toast('Preparando… puede tardar unos segundos');
-    const r = await api('exportar', { persona, desde, hasta, banco: state.modo === 'general' ? '' : state.modo, corte: corteActivo() || '', dias: diasCorte() });
+    const r = await api('exportar', { persona, desde, hasta, banco: state.modo === 'general' ? '' : state.modo, corte: corteK, dias: diasCorte() });
     return r;
   }, r => r && r.correo ? 'Enviado a ' + r.correo + ' ✓ y guardado en Drive' : '');
 }
