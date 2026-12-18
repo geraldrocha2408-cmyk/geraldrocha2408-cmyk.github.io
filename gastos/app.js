@@ -565,6 +565,7 @@ function iniciar() {
   ['#rDesde', '#rHasta'].forEach(s => $(s).addEventListener('change', pintarResumen));
   $('#resVolver').onclick = () => { state.detalle = null; pintarResumen(); };
   $('#aYo').addEventListener('change', () => { guardarCfg(); pintarAjustes(); });
+  $('#aAdmin').addEventListener('change', () => { guardarCfg(); pintarUltimos(); toast(cfg().admin ? 'Listo: este celular puede borrar 🗑' : 'Este celular ya no puede borrar'); });
   $$('#quienChips .chip').forEach(b => b.onclick = () => { $('#aYo').value = b.dataset.q; guardarCfg(); pintarAjustes(); toast('Este celular registra como ' + b.dataset.q); });
   $('#btnConectar').onclick = async () => { guardarCfg(); $('#aEstado').textContent = 'Conectando…'; await cargar(); pintarAjustes(); enviarPendientes(); };
   $('#btnRecargar').onclick = () => cargar();

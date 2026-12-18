@@ -10,6 +10,7 @@ function cfg() {
   return {
     url: c.url || (window.APP_CONFIG && window.APP_CONFIG.url) || '',
     clave: c.clave || '',
+    admin: c.admin || '',
     yo: c.yo || ''
   };
 }
