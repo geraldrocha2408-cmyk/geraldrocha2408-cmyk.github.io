@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Resumen de gastos</title>
+<meta name="theme-color" content="#1f3a5f">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<style>
+  body { padding-bottom: 24px; }
+  .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+  .big { font-size: 30px; font-weight: 800; margin: 6px 0 0; color: #fff; }
+  @media print { header.top { position: static; } .noprint { display: none; } body { background: #fff; } .card { box-shadow: none; border: 1px solid #ddd; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="ttl"><div class="fam">Familia Rocha Salinas</div><h1 id="nombre">Resumen de gastos</h1><div class="sub" id="periodo"></div></div></header>
+<main>
+  <div id="cargando" class="card empty">Cargando…</div>
+  <div id="contenido" class="hidden">
+    <div class="card saldo-hero">
+      <div style="color:#f1dfae;font-size:13px;letter-spacing:.06em;text-transform:uppercase">Saldo pendiente</div>
+      <div class="big" id="saldoFinal"></div>
+      <div id="totales" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Detalle</h2>
+      <ul class="list" id="lista"></ul>
+    </div>
+    <button class="btn ghost noprint" onclick="window.print()">Imprimir / guardar PDF</button>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async function () {
+  const q = new URLSearchParams(location.search);
+  const token = q.get('t'), desde = q.get('d') || '', hasta = q.get('h') || '';
+  if (q.get('u') && !(window.APP_CONFIG && window.APP_CONFIG.url)) window.APP_CONFIG = { url: q.get('u') };
+  const fallo = msg => { document.getElementById('cargando').textContent = msg; };
+  if (!token) return fallo('Este link no es válido.');
+  try {
+    const d = await api('resumen', { token });
+    document.title = 'Resumen – ' + d.persona;
+    document.getElementById('nombre').textContent = 'Resumen – ' + d.persona;
+    document.getElementById('periodo').textContent = (desde || hasta) ? ('Del ' + (fechaLarga(desde) || 'inicio') + ' al ' + (fechaLarga(hasta) || 'hoy')) : 'Todos los movimientos';
+    const ec = estadoCuenta(d.movs, desde, hasta);
+    document.getElementById('saldoFinal').textContent = textoMontos(ec.final);
+    const kv = [];
+    if (ec.anterior.NIO || ec.anterior.USD) kv.push(['Saldo anterior', textoMontos(ec.anterior)]);
+    kv.push(['Gastos del periodo', textoMontos(ec.gastos)]);
+    if (ec.abonos.NIO || ec.abonos.USD) kv.push(['Abonos del periodo', '− ' + textoMontos(ec.abonos)]);
+    document.getElementById('totales').innerHTML = kv.map(k => `<div class="kv"><span>${k[0]}</span><span>${k[1]}</span></div>`).join('');
+    document.getElementById('lista').innerHTML = ec.periodo.length ? ec.periodo.map(m => `
+      <li><div class="main"><div class="t">${fechaCorta(m.fecha)} · ${esc(m.tipo === 'abono' ? 'Abono' : (m.descripcion || 'Gasto'))}${m.grupo ? '<span class="badge">compartido</span>' : ''}</div>
+      <div class="s">${[m.tarjeta, m.comentario].filter(Boolean).map(esc).join(' · ')}</div></div>
+      <div class="amt ${m.tipo === 'abono' ? 'abono' : ''}">${m.tipo === 'abono' ? '−' : ''}${money(m.monto, m.moneda)}</div></li>`).join('')
+      : '<li class="empty" style="display:block">Sin movimientos en este periodo.</li>';
+    document.getElementById('cargando').classList.add('hidden');
+    document.getElementById('contenido').classList.remove('hidden');
+  } catch (e) {
+    fallo(e.servidor ? e.message : 'No se pudo cargar. Revisa tu conexión e intenta de nuevo.');
+  }
+})();
+</script>
+</body>
+</html>
