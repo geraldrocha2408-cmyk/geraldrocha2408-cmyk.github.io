@@ -5,7 +5,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 
 const state = {
   datos: LS.get('cache', { personas: [], tarjetas: [], movs: [] }),
-  tipo: 'gasto', moneda: 'NIO', tarjeta: LS.get('ultTarjeta', ''), personas: [], split: 'iguales',
+  tipo: 'gasto', moneda: 'NIO', abonoBanco: '', modo: 'general', tarjeta: LS.get('ultTarjeta', ''), personas: [], split: 'iguales',
   detalle: null
 };
 
@@ -160,6 +160,7 @@ function revisarSplit() {
 function aplicarTipo() {
   const abono = state.tipo === 'abono';
   $('#bloqueGasto').classList.toggle('hidden', abono);
+  $('#bloqueAbono').classList.toggle('hidden', !abono);
   $('#lblPara').innerHTML = abono ? '¿Quién te pagó?' : '¿A quién le corresponde? <span class="hint">(toca varios si es compartido)</span>';
   if (abono && state.personas.length > 1) state.personas = [state.personas[0]];
   $('#btnGuardar').textContent = abono ? 'Guardar abono' : 'Guardar gasto';
@@ -178,7 +179,7 @@ async function guardar() {
   let items;
 
   if (state.tipo === 'abono') {
-    items = [{ id: uid(), fecha, tipo: 'abono', descripcion: 'Abono', monto: total, moneda: state.moneda, tarjeta: '',
+    items = [{ id: uid(), fecha, tipo: 'abono', descripcion: 'Abono', monto: total, moneda: state.moneda, tarjeta: state.abonoBanco,
       persona: state.personas[0], grupo: '', comentario: com, registradoPor: yo }];
   } else {
     let montos;
@@ -231,22 +232,24 @@ function limpiarForm() {
   pintarChips();
 }
 
-function filaMov(m, conPersona, conFecha) {
+function filaMov(m, conPersona, conFecha, conBorrar) {
   const s = [];
   if (conPersona) s.push(esc(m.persona));
-  if (m.tarjeta) s.push(esc(m.tarjeta));
+  if (m.tarjeta) s.push(m.tipo === 'abono' ? 'corte ' + esc(m.tarjeta) : esc(m.tarjeta));
   if (m.comentario) s.push(esc(m.comentario));
   if (m.registradoPor) s.push('por ' + esc(m.registradoPor));
   const t = (conFecha ? fechaCorta(m.fecha) + ' · ' : '') + (m.tipo === 'abono' ? 'Abono' : (m.descripcion || 'Gasto'));
   return `<li data-id="${esc(m.id)}">
     <div class="main"><div class="t">${esc(t)}${m.grupo ? '<span class="badge">compartido</span>' : ''}${m._pend ? '<span class="badge">enviando…</span>' : ''}</div>
     <div class="s">${s.join(' · ')}</div></div>
-    <div class="amt ${m.tipo === 'abono' ? 'abono' : ''}">${m.tipo === 'abono' ? '−' : ''}${money(m.monto, m.moneda)}</div></li>`;
+    <div class="amt ${m.tipo === 'abono' ? 'abono' : ''}">${m.tipo === 'abono' ? '−' : ''}${money(m.monto, m.moneda)}</div>
+    ${conBorrar ? `<button class="borrar" data-borrar="${esc(m.id)}" aria-label="Borrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>` : ''}</li>`;
 }
 
 function pintarUltimos() {
   const ult = state.datos.movs.slice().sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || ''))).slice(0, 6);
-  $('#ultimos').innerHTML = ult.length ? ult.map(m => filaMov(m, true)).join('') : '<li class="empty" style="display:block">Todavía no hay movimientos.</li>';
+  $('#ultimos').innerHTML = ult.length ? ult.map(m => filaMov(m, true, true, true)).join('') : '<li class="empty" style="display:block">Todavía no hay movimientos.</li>';
+  $$('#ultimos [data-borrar]').forEach(b => b.onclick = () => borrarMov(b.dataset.borrar));
   const descs = [...new Set(state.datos.movs.map(m => m.descripcion).filter(d => d && d !== 'Abono'))].slice(-80);
   $('#sugDesc').innerHTML = descs.map(d => `<option value="${esc(d)}">`).join('');
 }
@@ -276,12 +279,12 @@ function pintarMovs() {
       dia = m.fecha;
       html += `<div class="daybar">${fechaLarga(dia)}</div><div class="card" style="padding:4px 14px"><ul class="list">`;
     }
-    html += filaMov(m, true);
+    html += filaMov(m, true, false, true);
   });
   html += '</ul></div>';
-  html += '<div class="hint" style="text-align:center">Toca un movimiento para borrarlo.</div>';
+  html += '<div class="hint" style="text-align:center">Toca 🗑 para borrar un movimiento.</div>';
   $('#movsLista').innerHTML = html;
-  $$('#movsLista li[data-id]').forEach(li => li.onclick = () => borrarMov(li.dataset.id));
+  $$('#movsLista [data-borrar]').forEach(b => b.onclick = () => borrarMov(b.dataset.borrar));
 }
 
 async function borrarMov(id) {
@@ -298,12 +301,47 @@ async function borrarMov(id) {
     state.datos.movs = state.datos.movs.filter(x => m.grupo ? x.grupo !== m.grupo : x.id !== m.id);
     LS.set('pend', LS.get('pend', []).filter(p => !p.some(i => partes.some(x => x.id === i.id))));
     guardarCache(); pintarMovs(); pintarUltimos(); actualizarModo();
-    toast('Borrado');
+    if ($('#v-resumen').classList.contains('active')) pintarResumen();
+    toast('Borrado ✓');
   } catch (e) { toast(e.servidor ? e.message : 'Sin conexión: no se pudo borrar'); }
 }
 
 // ---------- resumen ----------
+function bancosMapa() { const b = {}; state.datos.tarjetas.forEach(t => b[t.nombre] = t.banco); return b; }
+function movsModo() {
+  if (state.modo === 'general') return state.datos.movs;
+  const mapa = bancosMapa();
+  return state.datos.movs.filter(m => bancoDe(m, mapa) === state.modo);
+}
+function etiquetaModo() { return state.modo === 'BAC' ? 'Corte 15 · BAC' : state.modo === 'Banpro' ? 'Corte 30 · Banpro' : ''; }
+function rangoCorte(banco, off) {
+  const h = new Date();
+  if (banco === 'BAC') {
+    const m = h.getDate() <= 15 ? h.getMonth() : h.getMonth() + 1;
+    return [isoDe(new Date(h.getFullYear(), m - 1 + off, 16)), isoDe(new Date(h.getFullYear(), m + off, 15))];
+  }
+  return [isoDe(new Date(h.getFullYear(), h.getMonth() + off, 1)), isoDe(new Date(h.getFullYear(), h.getMonth() + off + 1, 0))];
+}
+function etqCorte(off) {
+  const h = rangoCorte(state.modo, off)[1].split('-');
+  return Number(h[2]) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(h[1]) - 1];
+}
+function pintarPresets() {
+  const p = state.modo === 'general'
+    ? [['mes', 'Este mes'], ['mesAnt', 'Mes pasado'], ['30', 'Últimos 30 días'], ['todo', 'Todo']]
+    : [['c-1', 'Corte ' + etqCorte(-1) + ' (cerrado)'], ['c0', 'Corte ' + etqCorte(0) + ' (en curso)'], ['c-2', 'Corte ' + etqCorte(-2)], ['todo', 'Todo']];
+  $('#presets').innerHTML = p.map(x => `<button class="chip" data-p="${x[0]}">${x[1]}</button>`).join('');
+  segmento('#modoSeg', v => {
+    state.modo = v; state.detalle = null; pintarPresets();
+    const r = rango(v === 'general' ? 'mes' : 'c-1'); $('#rDesde').value = r[0]; $('#rHasta').value = r[1]; pintarResumen();
+  });
+  segmento('#abonoSeg', v => { state.abonoBanco = v; });
+  $('#notaCorte').innerHTML = state.modo === 'BAC' ? 'Solo gastos con tarjetas <b>BAC</b> (Amex, La Colonia…) y abonos marcados para BAC. Corte del 16 al 15.'
+    : state.modo === 'Banpro' ? 'Solo gastos con tarjetas <b>Banpro</b> (Uno, Gold, Walmart…) y abonos marcados para Banpro. Corte del 1 al 30.'
+    : 'Todos los gastos y abonos, de todas las tarjetas.';
+}
 function rango(p) {
+  if (/^c-?\d+$/.test(p)) return rangoCorte(state.modo, Number(p.slice(1)));
   const h = new Date();
   if (p === 'mes') return [isoDe(new Date(h.getFullYear(), h.getMonth(), 1)), isoDe(new Date(h.getFullYear(), h.getMonth() + 1, 0))];
   if (p === 'mesAnt') return [isoDe(new Date(h.getFullYear(), h.getMonth() - 1, 1)), isoDe(new Date(h.getFullYear(), h.getMonth(), 0))];
@@ -313,15 +351,18 @@ function rango(p) {
 
 function pintarResumen() {
   if (!$('#rDesde').value && !$('#rHasta').value && !pintarResumen._init) {
+    pintarPresets();
     const r = rango('mes'); $('#rDesde').value = r[0]; $('#rHasta').value = r[1]; pintarResumen._init = true;
   }
+  $$('#modoSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === state.modo));
   const desde = $('#rDesde').value, hasta = $('#rHasta').value;
   $$('#presets .chip').forEach(c => { const r = rango(c.dataset.p); c.classList.toggle('on', r[0] === desde && r[1] === hasta); });
   if (state.detalle) return pintarDetalle();
   $('#resLista').classList.remove('hidden'); $('#resDetalle').classList.add('hidden');
 
+  const base = movsModo();
   const filas = state.datos.personas.filter(p => !p.yo).map(p => {
-    const ec = estadoCuenta(state.datos.movs.filter(m => m.persona === p.nombre), desde, hasta);
+    const ec = estadoCuenta(base.filter(m => m.persona === p.nombre), desde, hasta);
     return { p, ec };
   }).filter(x => x.ec.periodo.length || x.ec.final.NIO || x.ec.final.USD)
     .sort((a, b) => (b.ec.final.NIO + b.ec.final.USD * 37) - (a.ec.final.NIO + a.ec.final.USD * 37));
@@ -331,8 +372,10 @@ function pintarResumen() {
     <div class="v">${textoMontos(x.ec.final)}<small>periodo: ${textoMontos(x.ec.gastos)}${(x.ec.abonos.NIO || x.ec.abonos.USD) ? ' · abonó ' + textoMontos(x.ec.abonos) : ''}</small></div><div>›</div></div>`).join('')
     : '<div class="empty">Nadie te debe nada en este periodo.</div>';
   $$('#resPersonas .person').forEach(d => d.onclick = () => { state.detalle = d.dataset.p; pintarDetalle(); window.scrollTo(0, 0); });
+  $('#btnXlsTodos').onclick = () => conEspera($('#btnXlsTodos'), () => excelTodos(filas.map(x => ({ nombre: x.p.nombre, ec: x.ec })), desde, hasta, etiquetaModo()), 'Excel descargado ✓');
+  $('#btnMailTodos').onclick = () => enviarCorreo($('#btnMailTodos'), '', desde, hasta);
 
-  const enRango = state.datos.movs.filter(m => m.tipo === 'gasto' && (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
+  const enRango = base.filter(m => m.tipo === 'gasto' && (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
   const porT = {};
   enRango.forEach(m => { const k = m.tarjeta || 'Sin tarjeta'; (porT[k] = porT[k] || []).push(m); });
   const bancos = {}; state.datos.tarjetas.forEach(t => bancos[t.nombre] = t.banco);
@@ -349,7 +392,7 @@ function pintarResumen() {
     return `<div class="kv"><span>${esc(p.nombre)} <span class="hint">(${ms.length})</span></span><b>${textoMontos(saldo(ms))}</b></div>`;
   }).join('') + `<div class="kv total"><span>Total propio</span><span>${textoMontos(saldo(mios))}</span></div>`;
 
-  const todosRango = state.datos.movs.filter(m => (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
+  const todosRango = base.filter(m => (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
   const quienes = {};
   todosRango.forEach(m => { const k = m.registradoPor || 'Sin nombre'; (quienes[k] = quienes[k] || []).push(m); });
   $('#resQuien').innerHTML = Object.keys(quienes).length ? Object.keys(quienes).sort().map(k => {
@@ -365,6 +408,7 @@ function linkPublico(p, desde, hasta) {
   let u = base + 'resumen.html?t=' + encodeURIComponent(p.token);
   if (desde) u += '&d=' + desde;
   if (hasta) u += '&h=' + hasta;
+  if (state.modo !== 'general') u += '&b=' + state.modo;
   if (!window.APP_CONFIG.url && cfg().url) u += '&u=' + encodeURIComponent(cfg().url);
   return u;
 }
@@ -374,8 +418,9 @@ function pintarDetalle() {
   if (!p) { state.detalle = null; return pintarResumen(); }
   $('#resLista').classList.add('hidden'); $('#resDetalle').classList.remove('hidden');
   const desde = $('#rDesde').value, hasta = $('#rHasta').value;
-  const ec = estadoCuenta(state.datos.movs.filter(m => m.persona === p.nombre), desde, hasta);
-  $('#detNombre').textContent = p.nombre;
+  const ec = estadoCuenta(movsModo().filter(m => m.persona === p.nombre), desde, hasta);
+  const etq = etiquetaModo();
+  $('#detNombre').textContent = p.nombre + (etq ? ' · ' + etq : '');
   const kv = [];
   if (ec.anterior.NIO || ec.anterior.USD) kv.push(['Saldo anterior', textoMontos(ec.anterior)]);
   kv.push(['Gastos del periodo', textoMontos(ec.gastos)]);
@@ -385,11 +430,32 @@ function pintarDetalle() {
   $('#detLista').innerHTML = ec.periodo.length ? ec.periodo.slice().reverse().map(m => filaMov(m, false, true)).join('')
     : '<li class="empty" style="display:block">Sin movimientos en este periodo.</li>';
   const link = esDemo() ? '' : linkPublico(p, desde, hasta);
-  const texto = textoWhatsApp(p.nombre, ec, desde, hasta, link);
+  const texto = textoWhatsApp(p.nombre, ec, desde, hasta, link, etq);
   $('#detTexto').textContent = texto;
   $('#btnWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
   $('#btnCopiar').onclick = () => copiar(texto, 'Texto copiado');
+  $('#btnImg').onclick = () => conEspera($('#btnImg'), () => compartirImagen(p.nombre, ec, desde, hasta, etq), r => r === 'descargado' ? 'Imagen descargada ✓ (búscala en Descargas)' : r === 'compartido' ? 'Listo ✓' : '');
+  $('#btnXls').onclick = () => conEspera($('#btnXls'), () => excelPersona(p.nombre, ec, desde, hasta, etq), 'Excel descargado ✓');
+  $('#btnMail').onclick = () => enviarCorreo($('#btnMail'), p.nombre, desde, hasta);
   $('#btnLink').onclick = () => esDemo() ? toast('En modo demo no hay link público') : copiar(linkPublico(p, desde, hasta), 'Link copiado');
+}
+
+async function conEspera(btn, fn, ok) {
+  const html = btn.innerHTML; btn.disabled = true; btn.style.opacity = '.7';
+  try { const r = await fn(); const msg = typeof ok === 'function' ? ok(r) : ok; if (msg) toast(msg); }
+  catch (e) { toast(e.message || 'No se pudo'); }
+  btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = html;
+}
+
+async function enviarCorreo(btn, persona, desde, hasta) {
+  if (esDemo()) return toast('En modo demo no se puede enviar correo');
+  const etq = etiquetaModo();
+  if (!confirm('Se enviará el resumen' + (persona ? ' de ' + persona : ' de todos') + (etq ? ' (' + etq + ')' : '') + ' a tu correo y se guardará una copia en tu Google Drive. ¿Continuar?')) return;
+  await conEspera(btn, async () => {
+    toast('Preparando… puede tardar unos segundos');
+    const r = await api('exportar', { persona, desde, hasta, banco: state.modo === 'general' ? '' : state.modo });
+    return r;
+  }, r => r && r.correo ? 'Enviado a ' + r.correo + ' ✓ y guardado en Drive' : '');
 }
 
 async function copiar(txt, ok) {
@@ -467,7 +533,11 @@ function iniciar() {
   $('#btnGuardar').onclick = guardar;
   $$('nav.tabs button').forEach(b => b.onclick = () => { if (b.dataset.v === 'resumen') state.detalle = null; irA(b.dataset.v); });
   ['#mPersona', '#mTarjeta', '#mQuien', '#mBuscar'].forEach(s => $(s).addEventListener('input', pintarMovs));
-  $$('#presets .chip').forEach(c => c.onclick = () => { const r = rango(c.dataset.p); $('#rDesde').value = r[0]; $('#rHasta').value = r[1]; pintarResumen(); });
+  segmento('#modoSeg', v => {
+    state.modo = v; state.detalle = null; pintarPresets();
+    const r = rango(v === 'general' ? 'mes' : 'c-1'); $('#rDesde').value = r[0]; $('#rHasta').value = r[1]; pintarResumen();
+  });
+  segmento('#abonoSeg', v => { state.abonoBanco = v; });
   ['#rDesde', '#rHasta'].forEach(s => $(s).addEventListener('change', pintarResumen));
   $('#resVolver').onclick = () => { state.detalle = null; pintarResumen(); };
   $('#aYo').addEventListener('change', () => { guardarCfg(); pintarAjustes(); });

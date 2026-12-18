@@ -77,7 +77,8 @@ function demoApi(action, d) {
     case 'resumen': {
       const p = db.personas.find(x => x.token === d.token);
       if (!p) return Promise.reject(new Error('Link inválido'));
-      return Promise.resolve({ persona: p.nombre, movs: db.movs.filter(m => m.persona === p.nombre) });
+      const mapa = {}; db.tarjetas.forEach(t => mapa[t.nombre] = t.banco);
+      return Promise.resolve({ persona: p.nombre, movs: db.movs.filter(m => m.persona === p.nombre).map(m => Object.assign({ banco: bancoDe(m, mapa) }, m)) });
     }
   }
   return Promise.reject(new Error('Acción desconocida'));
@@ -141,9 +142,15 @@ function estadoCuenta(movsPersona, desde, hasta) {
   };
 }
 
-function textoWhatsApp(nombre, ec, desde, hasta, link) {
+function bancoDe(m, mapa) {
+  const n = s => { s = String(s || '').toLowerCase(); return s.includes('bac') ? 'BAC' : s.includes('banpro') ? 'Banpro' : ''; };
+  return m.tipo === 'abono' ? n(m.tarjeta) : n((mapa || {})[m.tarjeta]);
+}
+
+function textoWhatsApp(nombre, ec, desde, hasta, link, etiqueta) {
   const l = [];
   l.push('*Resumen de gastos – ' + nombre + '*');
+  if (etiqueta) l.push('_' + etiqueta + '_');
   if (desde || hasta) l.push('Del ' + fechaLarga(desde) + ' al ' + fechaLarga(hasta));
   l.push('');
   if (ec.anterior.NIO || ec.anterior.USD) { l.push('Saldo anterior: ' + textoMontos(ec.anterior)); l.push(''); }
