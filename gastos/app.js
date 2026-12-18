@@ -74,13 +74,14 @@ async function enviarPendientes() {
 }
 
 // ---------- navegación ----------
-const TITULOS = { registrar: 'Registrar', movs: 'Movimientos', resumen: 'Resumen', ajustes: 'Ajustes' };
+const TITULOS = { registrar: 'Registrar', movs: 'Movimientos', resumen: 'Resumen', analisis: 'Análisis', ajustes: 'Ajustes' };
 function irA(v) {
   $$('.view').forEach(x => x.classList.toggle('active', x.id === 'v-' + v));
   $$('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('#titulo').textContent = TITULOS[v];
   if (v === 'movs') pintarMovs();
   if (v === 'resumen') pintarResumen();
+  if (v === 'analisis') pintarAnalisis();
   if (v === 'ajustes') pintarAjustes();
   window.scrollTo(0, 0);
 }
@@ -336,6 +337,7 @@ function pintarPresets() {
     const r = rango(v === 'general' ? 'mes' : 'c-1'); $('#rDesde').value = r[0]; $('#rHasta').value = r[1]; pintarResumen();
   });
   segmento('#abonoSeg', v => { state.abonoBanco = v; });
+  iniciarAnalisis();
   $('#notaCorte').innerHTML = state.modo === 'BAC' ? 'Solo gastos con tarjetas <b>BAC</b> (Amex, La Colonia…) y abonos marcados para BAC. Corte del 16 al 15.'
     : state.modo === 'Banpro' ? 'Solo gastos con tarjetas <b>Banpro</b> (Uno, Gold, Walmart…) y abonos marcados para Banpro. Corte del 1 al 30.'
     : 'Todos los gastos y abonos, de todas las tarjetas.';
@@ -493,6 +495,7 @@ function pintarTodo() {
   const v = ($$('nav.tabs button.on')[0] || {}).dataset;
   if (v && v.v === 'movs') pintarMovs();
   if (v && v.v === 'resumen') pintarResumen();
+  if (v && v.v === 'analisis') pintarAnalisis();
   if (v && v.v === 'ajustes') pintarAjustes();
 }
 
@@ -538,6 +541,7 @@ function iniciar() {
     const r = rango(v === 'general' ? 'mes' : 'c-1'); $('#rDesde').value = r[0]; $('#rHasta').value = r[1]; pintarResumen();
   });
   segmento('#abonoSeg', v => { state.abonoBanco = v; });
+  iniciarAnalisis();
   ['#rDesde', '#rHasta'].forEach(s => $(s).addEventListener('change', pintarResumen));
   $('#resVolver').onclick = () => { state.detalle = null; pintarResumen(); };
   $('#aYo').addEventListener('change', () => { guardarCfg(); pintarAjustes(); });
