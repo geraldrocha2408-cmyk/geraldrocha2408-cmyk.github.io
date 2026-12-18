@@ -24,5 +24,7 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./",
+  "description": "Control de gastos y favores de la Familia Rocha Salinas"
 }

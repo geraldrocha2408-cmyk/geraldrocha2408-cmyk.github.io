@@ -21,6 +21,12 @@
 </header>
 
 <main>
+  <div id="instalarBanner" class="card instalar hidden">
+    <div style="flex:1"><b>Instala la app en este celular</b><div class="hint" style="margin:2px 0 0">Queda con su ícono, como cualquier app.</div></div>
+    <button class="btn sm" id="btnInstalarTop">Instalar</button>
+    <button class="back" id="btnInstalarCerrar" style="padding:0 0 0 6px;font-size:20px">×</button>
+  </div>
+
   <!-- REGISTRAR -->
   <section id="v-registrar" class="view active">
     <div class="card">
@@ -179,6 +185,11 @@
         <button class="btn sm" id="btnAddTarjeta" style="flex:none">Agregar</button>
       </div>
       <div class="hint">Para quitar o renombrar, edítalo en el Google Sheet (columna Activo = no).</div>
+    </div>
+    <div class="card" id="cardInstalar">
+      <h2>Instalar en este celular</h2>
+      <button class="btn" id="btnInstalar" style="margin-top:0">Instalar app</button>
+      <div id="instalarAyuda" class="hint"></div>
     </div>
     <div class="card">
       <button class="btn sec" id="btnRecargar" style="margin-top:0">Actualizar datos</button>

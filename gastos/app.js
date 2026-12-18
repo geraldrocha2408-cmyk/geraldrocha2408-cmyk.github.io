@@ -429,6 +429,32 @@ function pintarTodo() {
   if (v && v.v === 'ajustes') pintarAjustes();
 }
 
+// ---------- instalar ----------
+let eventoInstalar = null;
+const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function ayudaInstalar() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) return 'En iPhone: abre este link en <b>Safari</b>, toca el botón Compartir (cuadro con flecha ⬆️) y elige <b>"Agregar a pantalla de inicio"</b>.';
+  if (/Android/.test(ua)) return 'En Android: en Chrome toca el menú <b>⋮</b> (arriba a la derecha) y elige <b>"Agregar a la pantalla principal"</b> o <b>"Instalar app"</b>. Si abriste el link desde WhatsApp, primero toca ⋮ → <b>"Abrir en Chrome"</b>.';
+  return 'En la computadora: en Chrome busca el ícono de instalar (pantalla con flecha) al lado derecho de la barra de direcciones, o menú ⋮ → <b>"Transmitir, guardar y compartir"</b> → <b>"Instalar página como app"</b>.';
+}
+function pintarInstalar() {
+  const ya = instalada();
+  $('#cardInstalar').classList.toggle('hidden', ya);
+  $('#btnInstalar').classList.toggle('hidden', !eventoInstalar);
+  $('#instalarAyuda').innerHTML = eventoInstalar ? '' : ayudaInstalar();
+  $('#instalarBanner').classList.toggle('hidden', ya || !eventoInstalar || LS.get('ocultarInstalar', false));
+}
+async function instalar() {
+  if (!eventoInstalar) { irA('ajustes'); return; }
+  eventoInstalar.prompt();
+  const r = await eventoInstalar.userChoice;
+  if (r.outcome === 'accepted') toast('¡Instalada! Búscala con el ícono RS');
+  eventoInstalar = null; pintarInstalar();
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalar = e; pintarInstalar(); });
+window.addEventListener('appinstalled', () => { eventoInstalar = null; pintarInstalar(); });
+
 // ---------- inicio ----------
 function iniciar() {
   $('#fFecha').value = hoyISO();
@@ -459,6 +485,9 @@ function iniciar() {
   window.addEventListener('online', () => { actualizarModo(); enviarPendientes(); });
   window.addEventListener('offline', actualizarModo);
 
+  $('#btnInstalar').onclick = instalar; $('#btnInstalarTop').onclick = instalar;
+  $('#btnInstalarCerrar').onclick = () => { LS.set('ocultarInstalar', true); pintarInstalar(); };
+  pintarInstalar();
   aplicarTipo(); pintarUltimos(); actualizarModo();
 
   if (!cfg().yo || (!esDemo() && !cfg().clave)) { irA('ajustes'); toast('Elige quién usa este celular' + (esDemo() ? '' : ' y pon la clave')); }
