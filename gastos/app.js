@@ -456,7 +456,7 @@ function pintarResumen() {
     <div class="person" data-p="${esc(x.p.nombre)}"><div class="ini">${esc(x.p.nombre.replace(/^(Doña|Don)\s+/i, '').charAt(0).toUpperCase())}</div><div class="n">${esc(x.p.nombre)}</div>
     <div class="v">${textoMontos(x.ec.final)}<small>periodo: ${textoMontos(x.ec.gastos)}${(x.ec.abonos.NIO || x.ec.abonos.USD) ? ' · abonó ' + textoMontos(x.ec.abonos) : ''}</small></div><div>›</div></div>`).join('')
     : '<div class="empty">Nadie te debe nada en este periodo.</div>';
-  $$('#resPersonas .person').forEach(d => d.onclick = () => { state.detalle = d.dataset.p; state.detPer = 'pend'; pintarDetalle(); window.scrollTo(0, 0); });
+  $$('#resPersonas .person').forEach(d => d.onclick = () => { state.detalle = d.dataset.p; state.detPer = ''; pintarDetalle(); window.scrollTo(0, 0); });
   $('#btnXlsTodos').onclick = () => conEspera($('#btnXlsTodos'), () => excelTodos(filas.map(x => ({ nombre: x.p.nombre, ec: x.ec })), desde, hasta, etiquetaModo()), 'Excel descargado ✓');
   $('#btnMailTodos').onclick = () => enviarCorreo($('#btnMailTodos'), '', desde, hasta);
 
@@ -518,21 +518,22 @@ function pintarDetalle() {
   $('#resLista').classList.add('hidden'); $('#resDetalle').classList.remove('hidden');
   const lista = movsModo().filter(m => m.persona === p.nombre);
   const kRes = corteActivo();
-  const ops = [['pend', 'Todo lo que debe']];
-  if (kRes) ops.push(['res', etqPago(kRes).replace(/^\w+ · /, '')]);
-  ops.push(['mes', 'Lo que va del mes'], ['mesAnt', 'Mes pasado'], ['30', 'Últimos 30 días'], ['todo', 'Todo el historial']);
-  if (!ops.some(o => o[0] === state.detPer)) state.detPer = 'pend';
+  // Sin repetir las opciones de arriba: el corte elegido arriba (si hay), todo lo que debe y todo el historial.
+  const ops = [];
+  if (kRes) ops.push(['res', 'Solo ' + etqPago(kRes).replace(/^\w+ · /, '').replace(/ \d{4}$/, '')]);
+  ops.push(['pend', 'Todo lo que debe'], ['todo', 'Todo el historial']);
+  if (!state.detPer || !ops.some(o => o[0] === state.detPer)) state.detPer = kRes ? 'res' : 'pend';
   $('#detPer').innerHTML = ops.map(o => `<button class="chip ${o[0] === state.detPer ? 'on' : ''}" data-p="${o[0]}">${o[1]}</button>`).join('');
   $$('#detPer .chip').forEach(c => c.onclick = () => { state.detPer = c.dataset.p; pintarDetalle(); });
   let desde = '', hasta = '', ec, corteK = '';
   if (state.detPer === 'pend') { ec = pendienteDe(lista); desde = ec.periodo.length ? ec.periodo[0].fecha : ''; }
   else if (state.detPer === 'res') { corteK = kRes; desde = $('#rDesde').value; hasta = $('#rHasta').value; ec = estadoCuenta(lista, kRes, kRes, '_c'); }
-  else { if (state.detPer !== 'todo') [desde, hasta] = rango(state.detPer); ec = estadoCuenta(lista, desde, hasta); }
+  else ec = estadoCuenta(lista, '', '');
   const etq = corteK ? etqPago(corteK) : state.modo === 'general' ? '' : 'Tarjetas ' + state.modo;
   $('#detNombre').textContent = p.nombre + (etq ? ' · ' + etq : '');
   $('#detPerNota').textContent = state.detPer === 'pend'
     ? (ec.periodo.length ? 'Todo lo que forma su deuda actual, desde ' + fechaLarga(desde) + '.' : 'No debe nada. ✓')
-    : state.detPer === 'todo' ? 'Todos sus movimientos.' : 'Del ' + fechaLarga(desde) + ' al ' + fechaLarga(hasta) + '.';
+    : state.detPer === 'todo' ? 'Todos sus movimientos.' : 'Solo lo que entra en este estado de cuenta (compras del ' + fechaLarga(desde) + ' al ' + fechaLarga(hasta) + ').';
   const kv = [];
   if (ec.anterior.NIO || ec.anterior.USD) kv.push(['Saldo anterior', textoMontos(ec.anterior)]);
   const sufijo = state.detPer === 'pend' || state.detPer === 'todo' ? '' : ' del periodo';
@@ -652,6 +653,21 @@ function iniciar() {
     fechaAuto = hoy;
   };
   document.addEventListener('visibilitychange', refrescarFecha);
+  // Al volver a la app (estaba minimizada): trae los datos nuevos y revisa si hay versión nueva de la app.
+  let ultimaCarga = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || Date.now() - ultimaCarga < 60000) return;
+    ultimaCarga = Date.now();
+    if (esDemo() || cfg().clave) cargar(true).then(enviarPendientes);
+    if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+  });
+  // Si llegó una versión nueva y no estás escribiendo nada, se recarga sola.
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!$('#fMonto').value && !$('#fDesc').value) location.reload();
+      else toast('Hay una versión nueva: se verá la próxima vez que abras la app');
+    });
+  }
   window.addEventListener('focus', refrescarFecha);
   segmento('#tipoSeg', v => { state.tipo = v; aplicarTipo(); });
   segmento('#monSeg', v => { state.moneda = v; revisarSplit(); });
