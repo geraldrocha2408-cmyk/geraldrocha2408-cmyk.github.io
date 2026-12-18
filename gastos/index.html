@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos RS">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -245,6 +245,9 @@
         <input id="aUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec">
         <div class="hint">Vacía = modo demo.</div>
       </div>
+      <label class="lbl" for="aAdmin">Clave para borrar <span class="opt">(solo Gerald)</span></label>
+      <input id="aAdmin" type="password" autocomplete="off" placeholder="Déjala vacía en otros celulares">
+      <div class="hint">Solo el celular que tenga esta clave puede borrar. Está en el Google Sheet, hoja Config, celda B3.</div>
       <button class="btn" id="btnConectar">Guardar y conectar</button>
       <div id="aEstado" class="hint"></div>
     </div>
@@ -294,10 +297,10 @@
 </nav>
 <div id="toast"></div>
 
-<script src="config.js?v=9"></script>
-<script src="common.js?v=9"></script>
-<script src="export.js?v=9"></script>
-<script src="analisis.js?v=10"></script>
-<script src="app.js?v=9"></script>
+<script src="config.js?v=11"></script>
+<script src="common.js?v=11"></script>
+<script src="export.js?v=11"></script>
+<script src="analisis.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

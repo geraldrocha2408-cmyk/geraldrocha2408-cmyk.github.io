@@ -208,3 +208,4 @@ details.mas summary { cursor: pointer; color: var(--brand-2); font-weight: 700; 
 .tip b { color: var(--gold-2); }
 nav.tabs button { font-size: 10.5px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt { font-weight: 500; color: var(--muted); font-size: 12px; }

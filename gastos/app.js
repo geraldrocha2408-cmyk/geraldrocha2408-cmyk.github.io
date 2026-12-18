@@ -244,7 +244,7 @@ function filaMov(m, conPersona, conFecha, conBorrar) {
     <div class="main"><div class="t">${esc(t)}${m.grupo ? '<span class="badge">compartido</span>' : ''}${m._pend ? '<span class="badge">enviando…</span>' : ''}</div>
     <div class="s">${s.join(' · ')}</div></div>
     <div class="amt ${m.tipo === 'abono' ? 'abono' : ''}">${m.tipo === 'abono' ? '−' : ''}${money(m.monto, m.moneda)}</div>
-    ${conBorrar ? `<button class="borrar" data-borrar="${esc(m.id)}" aria-label="Borrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>` : ''}</li>`;
+    ${conBorrar && puedeBorrar() ? `<button class="borrar" data-borrar="${esc(m.id)}" aria-label="Borrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>` : ''}</li>`;
 }
 
 function pintarUltimos() {
@@ -283,11 +283,12 @@ function pintarMovs() {
     html += filaMov(m, true, false, true);
   });
   html += '</ul></div>';
-  html += '<div class="hint" style="text-align:center">Toca 🗑 para borrar un movimiento.</div>';
+  html += '<div class="hint" style="text-align:center">' + (puedeBorrar() ? 'Toca 🗑 para borrar un movimiento.' : 'Solo Gerald puede borrar movimientos.') + '</div>';
   $('#movsLista').innerHTML = html;
   $$('#movsLista [data-borrar]').forEach(b => b.onclick = () => borrarMov(b.dataset.borrar));
 }
 
+function puedeBorrar() { return esDemo() || !!cfg().admin; }
 async function borrarMov(id) {
   const m = state.datos.movs.find(x => x.id === id);
   if (!m) return;
@@ -298,7 +299,7 @@ async function borrarMov(id) {
     : `¿Borrar "${txt}"?`;
   if (!confirm(msg)) return;
   try {
-    await api('delete', m.grupo ? { grupo: m.grupo } : { id: m.id });
+    await api('delete', Object.assign({ admin: cfg().admin || '' }, m.grupo ? { grupo: m.grupo } : { id: m.id }));
     state.datos.movs = state.datos.movs.filter(x => m.grupo ? x.grupo !== m.grupo : x.id !== m.id);
     LS.set('pend', LS.get('pend', []).filter(p => !p.some(i => partes.some(x => x.id === i.id))));
     guardarCache(); pintarMovs(); pintarUltimos(); actualizarModo();
@@ -485,7 +486,7 @@ async function copiar(txt, ok) {
 // ---------- ajustes ----------
 function pintarAjustes() {
   const c = cfg();
-  $('#aYo').value = c.yo; $('#aClave').value = c.clave;
+  $('#aYo').value = c.yo; $('#aClave').value = c.clave; $('#aAdmin').value = c.admin || '';
   $$('#quienChips .chip').forEach(b => b.classList.toggle('on', b.dataset.q === c.yo));
   $('#aUrl').value = LS.get('cfg', {}).url || '';
   $('#bloqueUrl').classList.toggle('hidden', !!(window.APP_CONFIG && window.APP_CONFIG.url));
@@ -499,6 +500,7 @@ function guardarCfg() {
   const c = LS.get('cfg', {});
   c.yo = $('#aYo').value.trim();
   c.clave = $('#aClave').value.trim();
+  c.admin = $('#aAdmin').value.trim();
   c.url = $('#aUrl').value.trim();
   LS.set('cfg', c);
 }
