@@ -128,11 +128,14 @@ function textoMontos(t) {
 }
 
 // Calcula el estado de cuenta de una persona para un rango de fechas.
-function estadoCuenta(movsPersona, desde, hasta) {
+// campo: 'fecha' (por fechas) o '_c' (por estado de cuenta, ej. "BAC 2026-12")
+function estadoCuenta(movsPersona, desde, hasta, campo) {
+  campo = campo || 'fecha';
+  const v = m => String(m[campo] || '');
   const ord = movsPersona.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || String(a.creado || '').localeCompare(String(b.creado || '')));
-  const antes = ord.filter(m => desde && m.fecha < desde);
-  const periodo = ord.filter(m => (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
-  const hastaFin = ord.filter(m => !hasta || m.fecha <= hasta);
+  const antes = ord.filter(m => desde && v(m) < desde);
+  const periodo = ord.filter(m => (!desde || v(m) >= desde) && (!hasta || v(m) <= hasta));
+  const hastaFin = ord.filter(m => !hasta || v(m) <= hasta);
   return {
     anterior: saldo(antes),
     periodo: periodo,
@@ -140,6 +143,21 @@ function estadoCuenta(movsPersona, desde, hasta) {
     abonos: sumar(periodo, 'abono'),
     final: saldo(hastaFin)
   };
+}
+
+// Estado de cuenta al que pertenece un movimiento: "BAC 2026-12" = el que se paga en dic 2026.
+function corteDe(m, mapa, dias) {
+  if (m.corte) return String(m.corte);
+  const b = m.banco || bancoDe(m, mapa); if (!b || !m.fecha) return '';
+  const d = (dias || {})[b] || (b === 'BAC' ? 3 : 12);
+  let [y, mo, da] = String(m.fecha).split('-').map(Number);
+  if (da > d) { mo++; if (mo > 12) { mo = 1; y++; } }
+  return b + ' ' + y + '-' + String(mo).padStart(2, '0');
+}
+function etqPago(key) {
+  const m = /^(BAC|Banpro) (\d{4})-(\d{2})$/.exec(key || ''); if (!m) return '';
+  const y = +m[2], mo = +m[3] - 1, ult = new Date(y, mo + 1, 0).getDate();
+  return m[1] + ' · Pago ' + Math.min(m[1] === 'BAC' ? 15 : 30, ult) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][mo] + ' ' + y;
 }
 
 function bancoDe(m, mapa) {

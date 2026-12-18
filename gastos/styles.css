@@ -207,3 +207,4 @@ details.mas summary { cursor: pointer; color: var(--brand-2); font-weight: 700; 
 .tip { position: fixed; z-index: 200; display: none; background: #121a33; color: #fff; font-size: 13px; line-height: 1.35; padding: 8px 10px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); pointer-events: none; max-width: 260px; }
 .tip b { color: var(--gold-2); }
 nav.tabs button { font-size: 10.5px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

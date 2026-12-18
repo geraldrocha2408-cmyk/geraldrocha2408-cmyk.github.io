@@ -7,7 +7,7 @@
 <title>Resumen de gastos</title>
 <meta name="theme-color" content="#1f3a5f">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 <style>
   body { padding-bottom: 24px; }
   .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
@@ -32,13 +32,14 @@
     <button class="btn ghost noprint" onclick="window.print()">Imprimir / guardar PDF</button>
   </div>
 </main>
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 <script>
 (async function () {
   const q = new URLSearchParams(location.search);
   const token = q.get('t'), desde = q.get('d') || '', hasta = q.get('h') || '', banco = q.get('b') || '';
-  const etq = banco === 'BAC' ? 'Corte 15 · BAC' : banco === 'Banpro' ? 'Corte 30 · Banpro' : '';
+  const corte = q.get('c') || '', cd = Number(q.get('cd')) || 0;
+  const etq = corte ? etqPago(corte) : banco ? 'Tarjetas ' + banco : '';
   if (q.get('u') && !(window.APP_CONFIG && window.APP_CONFIG.url)) window.APP_CONFIG = { url: q.get('u') };
   const fallo = msg => { document.getElementById('cargando').textContent = msg; };
   if (!token) return fallo('Este link no es válido.');
@@ -47,8 +48,9 @@
     document.title = 'Resumen – ' + d.persona;
     document.getElementById('nombre').textContent = 'Resumen – ' + d.persona;
     document.getElementById('periodo').textContent = (etq ? etq + ' · ' : '') + ((desde || hasta) ? ('Del ' + (fechaLarga(desde) || 'inicio') + ' al ' + (fechaLarga(hasta) || 'hoy')) : 'Todos los movimientos');
-    const movs = banco ? d.movs.filter(m => m.banco === banco) : d.movs;
-    const ec = estadoCuenta(movs, desde, hasta);
+    const dias = {}; if (banco && cd) dias[banco] = cd;
+    const movs = (banco ? d.movs.filter(m => m.banco === banco) : d.movs).map(m => Object.assign({ _c: corteDe(m, null, dias) }, m));
+    const ec = corte ? estadoCuenta(movs, corte, corte, '_c') : estadoCuenta(movs, desde, hasta);
     document.getElementById('saldoFinal').textContent = textoMontos(ec.final);
     const kv = [];
     if (ec.anterior.NIO || ec.anterior.USD) kv.push(['Saldo anterior', textoMontos(ec.anterior)]);

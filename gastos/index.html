@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos RS">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -266,6 +266,14 @@
       </div>
       <div class="hint">Para quitar o renombrar, edítalo en el Google Sheet (columna Activo = no).</div>
     </div>
+    <div class="card">
+      <h2>Días de corte</h2>
+      <div class="row2">
+        <div><label class="lbl" for="aCorteBAC">BAC (se paga el 15)</label><input id="aCorteBAC" type="number" min="1" max="28" inputmode="numeric"></div>
+        <div><label class="lbl" for="aCorteBanpro">Banpro (se paga el 30)</label><input id="aCorteBanpro" type="number" min="1" max="28" inputmode="numeric"></div>
+      </div>
+      <div class="hint">Último día de compras que entra en cada estado de cuenta. Lo ves en el estado del banco como "fecha de corte".</div>
+    </div>
     <div class="card" id="cardInstalar">
       <h2>Instalar en este celular</h2>
       <button class="btn" id="btnInstalar" style="margin-top:0">Instalar app</button>
@@ -286,10 +294,10 @@
 </nav>
 <div id="toast"></div>
 
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
-<script src="export.js?v=8"></script>
-<script src="analisis.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
+<script src="export.js?v=9"></script>
+<script src="analisis.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
