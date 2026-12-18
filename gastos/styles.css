@@ -209,3 +209,11 @@ details.mas summary { cursor: pointer; color: var(--brand-2); font-weight: 700; 
 nav.tabs button { font-size: 10.5px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .opt { font-weight: 500; color: var(--muted); font-size: 12px; }
+
+.foto-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.foto-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 8px; border-radius: 14px; border: 1.5px dashed var(--brand-2); background: var(--brand-soft); color: var(--brand-2); font: inherit; font-weight: 700; font-size: 14.5px; }
+.foto-prev { display: flex; gap: 12px; align-items: center; background: #effaf5; border: 1.5px solid #bfe9d6; border-radius: 14px; padding: 10px; }
+.foto-prev img { width: 76px; height: 76px; object-fit: cover; border-radius: 10px; flex: none; }
+.foto-ok { color: var(--ok); font-weight: 800; margin-bottom: 6px; }
+.foto-quitar { border: 0; background: #fff; color: var(--danger); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+a.comp { color: var(--brand-2); font-weight: 700; text-decoration: none; white-space: nowrap; }

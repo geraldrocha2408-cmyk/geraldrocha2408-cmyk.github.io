@@ -1,5 +1,5 @@
 // Guarda la app para que abra sin internet. Los datos van siempre al Google Sheet.
-const CACHE = 'gastos-v15';
+const CACHE = 'gastos-v16';
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'common.js', 'app.js', 'export.js', 'analisis.js', 'config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

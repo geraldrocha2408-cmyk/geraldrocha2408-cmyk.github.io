@@ -180,8 +180,10 @@ async function guardar() {
   let items;
 
   if (state.tipo === 'abono') {
+    if (!state.foto && !confirm('No le tomaste foto al comprobante. ¿Guardar el abono sin foto?')) return;
     items = [{ id: uid(), fecha, tipo: 'abono', descripcion: 'Abono', monto: total, moneda: state.moneda, tarjeta: state.abonoBanco,
       persona: state.personas[0], grupo: '', comentario: com, registradoPor: yo }];
+    if (state.foto) items[0].foto = state.foto;
   } else {
     let montos;
     if (state.personas.length === 1) montos = [total];
@@ -199,7 +201,11 @@ async function guardar() {
   }
 
   // Lo mostramos de inmediato y lo enviamos.
-  state.datos.movs = state.datos.movs.concat(items.map(i => Object.assign({ creado: new Date().toISOString(), _pend: true }, i)));
+  state.datos.movs = state.datos.movs.concat(items.map(i => {
+    const m = Object.assign({ creado: new Date().toISOString(), _pend: true }, i);
+    if (m.foto) { delete m.foto; m._foto = true; } // la foto no se guarda en el celular, solo se envía
+    return m;
+  }));
   guardarCache();
   LS.set('ultTarjeta', state.tarjeta);
   limpiarForm();
@@ -207,8 +213,12 @@ async function guardar() {
 
   const btn = $('#btnGuardar'); btn.disabled = true;
   try {
-    await api('add', { items });
-    items.forEach(i => { const m = state.datos.movs.find(x => x.id === i.id); if (m) delete m._pend; });
+    const r = await api('add', { items });
+    items.forEach(i => {
+      const m = state.datos.movs.find(x => x.id === i.id); if (!m) return;
+      delete m._pend; delete m._foto;
+      if (r && r.comprobantes && r.comprobantes[i.id]) m.comprobante = r.comprobantes[i.id];
+    });
     guardarCache();
     toast(state.tipo === 'abono' ? 'Abono guardado ✓' : 'Gasto guardado ✓');
   } catch (e) {
@@ -226,8 +236,33 @@ async function guardar() {
   actualizarModo();
 }
 
+// ---------- foto del comprobante ----------
+async function comprimirFoto(file) {
+  let img;
+  try { img = await createImageBitmap(file); }
+  catch (e) { img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(file); }); }
+  const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.75);
+}
+async function tomarFoto(input) {
+  const f = input.files && input.files[0]; input.value = '';
+  if (!f) return;
+  try {
+    const url = await comprimirFoto(f);
+    state.foto = url.split(',')[1];
+    $('#fotoImg').src = url; $('#fotoPrev').classList.remove('hidden'); $('#fotoBtns').classList.add('hidden');
+  } catch (e) { toast('No se pudo leer la foto'); }
+}
+function quitarFoto() {
+  state.foto = ''; $('#fotoImg').removeAttribute('src');
+  $('#fotoPrev').classList.add('hidden'); $('#fotoBtns').classList.remove('hidden');
+}
+
 function limpiarForm() {
   $('#fMonto').value = ''; $('#fDesc').value = ''; $('#fCom').value = '';
+  quitarFoto();
   $('#fFecha').value = hoyISO();
   state.personas = [];
   pintarChips();
@@ -238,6 +273,8 @@ function filaMov(m, conPersona, conFecha, conBorrar) {
   if (conPersona) s.push(esc(m.persona));
   if (m.tarjeta) s.push(m.tipo === 'abono' ? 'corte ' + esc(m.tarjeta) : esc(m.tarjeta));
   if (m.comentario) s.push(esc(m.comentario));
+  if (m.comprobante) s.push(`<a class="comp" href="${esc(m.comprobante)}" target="_blank" rel="noopener">📎 Ver comprobante</a>`);
+  else if (m._foto) s.push('📎 subiendo foto…');
   if (m.registradoPor) s.push('por ' + esc(m.registradoPor));
   const t = (conFecha ? fechaCorta(m.fecha) + ' · ' : '') + (m.tipo === 'abono' ? 'Abono' : (m.descripcion || 'Gasto'));
   return `<li data-id="${esc(m.id)}">
@@ -596,6 +633,11 @@ function iniciar() {
   });
   segmento('#abonoSeg', v => { state.abonoBanco = v; });
   iniciarAnalisis();
+  $('#btnFotoCam').onclick = () => $('#fFotoCam').click();
+  $('#btnFotoGal').onclick = () => $('#fFotoGal').click();
+  $('#fFotoCam').onchange = () => tomarFoto($('#fFotoCam'));
+  $('#fFotoGal').onchange = () => tomarFoto($('#fFotoGal'));
+  $('#btnFotoQuitar').onclick = quitarFoto;
   [['#aCorteBAC', 'corteBAC', 'BAC'], ['#aCorteBanpro', 'corteBanpro', 'Banpro']].forEach(([sel, k, b]) => {
     $(sel).value = diaCorte(b);
     $(sel).onchange = () => { const v = Math.round(Number($(sel).value)); if (v >= 1 && v <= 28) { LS.set(k, v); toast('Día de corte guardado'); if (state.modo !== 'general') pintarPresets(); } };

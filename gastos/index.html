@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos RS">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <header class="top">
@@ -60,6 +60,18 @@
           <button data-v="BAC">BAC (15)</button>
           <button data-v="Banpro">Banpro (30)</button>
         </div>
+        <label class="lbl">Foto del comprobante</label>
+        <input type="file" id="fFotoCam" accept="image/*" capture="environment" hidden>
+        <input type="file" id="fFotoGal" accept="image/*" hidden>
+        <div class="foto-btns" id="fotoBtns">
+          <button type="button" class="foto-btn" id="btnFotoCam"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Tomar foto</button>
+          <button type="button" class="foto-btn" id="btnFotoGal"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg>Galería</button>
+        </div>
+        <div class="foto-prev hidden" id="fotoPrev">
+          <img id="fotoImg" alt="Comprobante">
+          <div><div class="foto-ok">✓ Comprobante listo</div><button type="button" class="foto-quitar" id="btnFotoQuitar">Quitar / cambiar</button></div>
+        </div>
+        <div class="hint">Se guarda en tu Google Drive y queda unido al abono.</div>
       </div>
 
       <label class="lbl" id="lblPara">¿A quién le corresponde? <span class="hint">(toca varios si es compartido)</span></label>
@@ -301,10 +313,10 @@
 </nav>
 <div id="toast"></div>
 
-<script src="config.js?v=14"></script>
-<script src="common.js?v=14"></script>
-<script src="export.js?v=14"></script>
-<script src="analisis.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="common.js?v=15"></script>
+<script src="export.js?v=15"></script>
+<script src="analisis.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

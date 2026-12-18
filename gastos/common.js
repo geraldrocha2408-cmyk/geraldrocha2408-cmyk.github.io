@@ -61,8 +61,14 @@ function demoApi(action, d) {
     case 'list': return Promise.resolve({ movs: db.movs });
     case 'add': {
       const ids = new Set(db.movs.map(m => m.id));
-      (d.items || []).forEach(it => { if (!ids.has(it.id)) db.movs.push(Object.assign({}, it, { creado: new Date().toISOString() })); });
-      save(); return Promise.resolve({ ok: true });
+      const comp = {};
+      (d.items || []).forEach(it => {
+        if (ids.has(it.id)) return;
+        const m = Object.assign({}, it, { creado: new Date().toISOString() });
+        if (m.foto) { delete m.foto; m.comprobante = comp[m.id] = '#demo-comprobante'; }
+        db.movs.push(m);
+      });
+      save(); return Promise.resolve({ ok: true, comprobantes: comp });
     }
     case 'delete':
       db.movs = db.movs.filter(m => d.grupo ? m.grupo !== d.grupo : m.id !== d.id);
