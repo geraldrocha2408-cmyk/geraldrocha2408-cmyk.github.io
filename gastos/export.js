@@ -83,7 +83,7 @@ function dibujarResumen(nombre, ec, desde, hasta, etq) {
   x.save(); x.shadowColor = 'rgba(26,47,122,.22)'; x.shadowBlur = 40; x.shadowOffsetY = 14;
   x.fillStyle = '#fff'; rr(x, P - 16, y, W - 2 * P + 32, SALDO - 40, 36); x.fill(); x.restore();
   x.fillStyle = '#5d6784'; x.font = `800 24px ${F}`;
-  x.fillText('SALDO PENDIENTE', P + 20, y + 62);
+  x.fillText('TOTAL A PAGAR', P + 20, y + 62);
   const debe = (ec.final.NIO > 0.004 || ec.final.USD > 0.004);
   x.fillStyle = debe ? '#e02d4f' : '#0f9d68'; x.font = `900 72px ${F}`;
   x.fillText(recortar(x, debe ? textoMontos(ec.final) : '¡Al día! ✓', W - 2 * P - 40), P + 20, y + 146);
@@ -173,10 +173,9 @@ function filasPersona(nombre, ec, desde, hasta, etq) {
   r.push(['', 'Totales del periodo', '', '', ec.gastos.NIO, ec.gastos.USD, ec.abonos.NIO, ec.abonos.USD]);
   r.push([]);
   r.push(['', '', '', '', 'C$', 'US$']);
-  r.push(['', 'Saldo anterior', '', '', ec.anterior.NIO, ec.anterior.USD]);
   r.push(['', '+ Gastos del periodo', '', '', ec.gastos.NIO, ec.gastos.USD]);
   r.push(['', '− Abonos del periodo', '', '', ec.abonos.NIO, ec.abonos.USD]);
-  r.push(['', 'SALDO PENDIENTE', '', '', ec.final.NIO, ec.final.USD]);
+  r.push(['', 'TOTAL A PAGAR', '', '', ec.final.NIO, ec.final.USD]);
   return r;
 }
 
@@ -208,16 +207,16 @@ async function excelTodos(lista, desde, hasta, etq) {
   const X = await cargarXLSX();
   const wb = X.utils.book_new();
   const res = [['Resumen general – Familia Rocha Salinas'], [(etq ? etq + ' · ' : '') + textoPeriodo(desde, hasta)], [],
-    ['Persona', 'Saldo anterior C$', 'Saldo anterior US$', 'Gastos C$', 'Gastos US$', 'Abonos C$', 'Abonos US$', 'Saldo pendiente C$', 'Saldo pendiente US$']];
-  const t = [0, 0, 0, 0, 0, 0, 0, 0];
+    ['Persona', 'Gastos C$', 'Gastos US$', 'Abonos C$', 'Abonos US$', 'Total a pagar C$', 'Total a pagar US$']];
+  const t = [0, 0, 0, 0, 0, 0];
   lista.forEach(p => {
-    const v = [p.ec.anterior.NIO, p.ec.anterior.USD, p.ec.gastos.NIO, p.ec.gastos.USD, p.ec.abonos.NIO, p.ec.abonos.USD, p.ec.final.NIO, p.ec.final.USD];
+    const v = [p.ec.gastos.NIO, p.ec.gastos.USD, p.ec.abonos.NIO, p.ec.abonos.USD, p.ec.final.NIO, p.ec.final.USD];
     v.forEach((n, i) => t[i] += n);
     res.push([p.nombre].concat(v));
   });
   res.push(['TOTAL'].concat(t.map(n => Math.round(n * 100) / 100)));
   const ws = X.utils.aoa_to_sheet(res);
-  ws['!cols'] = [{ wch: 20 }].concat(Array(8).fill({ wch: 15 }));
+  ws['!cols'] = [{ wch: 20 }].concat(Array(6).fill({ wch: 15 }));
   const usados = new Set(['Resumen']);
   X.utils.book_append_sheet(wb, ws, 'Resumen');
   lista.forEach(p => X.utils.book_append_sheet(wb, hojaXLSX(X, filasPersona(p.nombre, p.ec, desde, hasta, etq)), nombreHoja(p.nombre, usados)));

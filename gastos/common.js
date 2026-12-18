@@ -145,15 +145,15 @@ function estadoCuenta(movsPersona, desde, hasta, campo) {
   campo = campo || 'fecha';
   const v = m => String(m[campo] || '');
   const ord = movsPersona.slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || String(a.creado || '').localeCompare(String(b.creado || '')));
-  const antes = ord.filter(m => desde && v(m) < desde);
+  // Cada periodo/corte se cobra solo: sus gastos menos sus abonos (sin arrastrar saldo anterior,
+  // porque no todos los abonos se registran).
   const periodo = ord.filter(m => (!desde || v(m) >= desde) && (!hasta || v(m) <= hasta));
-  const hastaFin = ord.filter(m => !hasta || v(m) <= hasta);
   return {
-    anterior: saldo(antes),
+    anterior: { NIO: 0, USD: 0 },
     periodo: periodo,
     gastos: sumar(periodo, 'gasto'),
     abonos: sumar(periodo, 'abono'),
-    final: saldo(hastaFin)
+    final: saldo(periodo)
   };
 }
 
@@ -263,7 +263,7 @@ function textoWhatsApp(nombre, ec, desde, hasta, link, etiqueta) {
     l.push('');
   }
   if (!g.length && !a.length) { l.push('Sin movimientos en este periodo.'); l.push(''); }
-  l.push('*Saldo pendiente: ' + textoMontos(ec.final) + '*');
+  l.push('*Total a pagar: ' + textoMontos(ec.final) + '*');
   if (link) { l.push(''); l.push('Detalle: ' + link); }
   return l.join('\n');
 }

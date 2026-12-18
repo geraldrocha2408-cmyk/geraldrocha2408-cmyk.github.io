@@ -555,7 +555,7 @@ function pintarDetalle() {
   kv.push(['Gastos' + sufijo, textoMontos(ec.gastos)]);
   if (ec.abonos.NIO || ec.abonos.USD) kv.push(['Abonos' + sufijo, '− ' + textoMontos(ec.abonos)]);
   $('#detTotales').innerHTML = kv.map(k => `<div class="kv"><span>${k[0]}</span><span>${k[1]}</span></div>`).join('')
-    + `<div class="kv total"><span>Saldo pendiente</span><span>${textoMontos(ec.final)}</span></div>`;
+    + `<div class="kv total"><span>Total a pagar</span><span>${textoMontos(ec.final)}</span></div>`;
   $('#detLista').innerHTML = ec.periodo.length ? ec.periodo.slice().reverse().map(m => filaMov(m, false, true)).join('')
     : '<li class="empty" style="display:block">Sin movimientos en este periodo.</li>';
   const link = esDemo() ? '' : linkPublico(p, desde, hasta, corteK);

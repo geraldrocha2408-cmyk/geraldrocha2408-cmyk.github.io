@@ -7,7 +7,7 @@
 <title>Resumen de gastos</title>
 <meta name="theme-color" content="#1a2f7a">
 <link rel="icon" href="icons/icon-192.png?v=2">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=19">
 <style>
   body { padding-bottom: 24px; }
   .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
@@ -21,7 +21,7 @@
   <div id="cargando" class="card empty">Cargando…</div>
   <div id="contenido" class="hidden">
     <div class="card saldo-hero">
-      <div style="color:#f1dfae;font-size:13px;letter-spacing:.06em;text-transform:uppercase">Saldo pendiente</div>
+      <div style="color:#f1dfae;font-size:13px;letter-spacing:.06em;text-transform:uppercase">Total a pagar</div>
       <div class="big" id="saldoFinal"></div>
       <div id="totales" style="margin-top:10px"></div>
     </div>
@@ -32,8 +32,8 @@
     <button class="btn ghost noprint" onclick="window.print()">Imprimir / guardar PDF</button>
   </div>
 </main>
-<script src="config.js?v=18"></script>
-<script src="common.js?v=18"></script>
+<script src="config.js?v=19"></script>
+<script src="common.js?v=19"></script>
 <script>
 (async function () {
   const q = new URLSearchParams(location.search);
