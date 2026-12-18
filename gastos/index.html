@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos RS">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <header class="top">
@@ -47,6 +47,7 @@
       <div id="bloqueGasto">
         <label class="lbl">¿Qué fue?</label>
         <input id="fDesc" type="text" placeholder="Ej. Maxi Palí, farmacia, colegio…" autocomplete="off" list="sugDesc">
+        <div class="hint hidden" id="descCanon"></div>
         <datalist id="sugDesc"></datalist>
 
         <label class="lbl">Tarjeta</label>
@@ -224,8 +225,14 @@
 
     <div class="card">
       <h2>Top lugares donde gastamos</h2>
-      <div class="hint" style="margin-top:-6px">Según la descripción de cada gasto. Escribe el lugar igual siempre (ej. "La Colonia") para que se agrupe bien.</div>
+      <div class="hint" style="margin-top:-6px">Según la descripción de cada gasto. Los nombres escritos distinto (PEYA, pedidos ya…) se juntan solos; si ves dos que son el mismo lugar, únelos abajo.</div>
       <div id="anLugares"></div>
+      <div id="anParecidos"></div>
+      <details class="unir-manual"><summary>Unir dos nombres a mano</summary>
+        <select id="unirDe"></select><select id="unirA"></select>
+        <button class="btn sec" id="btnUnir" style="margin-top:8px">Unir</button>
+        <div class="hint">Se guarda para los dos celulares. Los gastos no se cambian, solo se agrupan juntos en el análisis.</div>
+      </details>
     </div>
 
     <div class="card"><h2>¿Para quién gastamos?</h2><div id="anPersonas"></div></div>
@@ -310,10 +317,10 @@
 </nav>
 <div id="toast"></div>
 
-<script src="config.js?v=17"></script>
-<script src="common.js?v=17"></script>
-<script src="export.js?v=17"></script>
-<script src="analisis.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="common.js?v=18"></script>
+<script src="export.js?v=18"></script>
+<script src="analisis.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

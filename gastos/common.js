@@ -57,7 +57,12 @@ function demoApi(action, d) {
   const db = demoDb();
   const save = () => LS.set('demo', db);
   switch (action) {
-    case 'init': return Promise.resolve({ personas: db.personas, tarjetas: db.tarjetas, movs: db.movs });
+    case 'init': return Promise.resolve({ personas: db.personas, tarjetas: db.tarjetas, movs: db.movs, alias: db.alias || {} });
+    case 'addAlias': {
+      db.alias = db.alias || {};
+      (d.pares || []).forEach(p => { if (p.de && p.a) db.alias[claveLugar(p.de)] = p.a; });
+      save(); return Promise.resolve({ ok: true, alias: db.alias });
+    }
     case 'list': return Promise.resolve({ movs: db.movs });
     case 'add': {
       const ids = new Set(db.movs.map(m => m.id));
@@ -165,6 +170,72 @@ function etqPago(key) {
   const m = /^(BAC|Banpro) (\d{4})-(\d{2})$/.exec(key || ''); if (!m) return '';
   const y = +m[2], mo = +m[3] - 1, ult = new Date(y, mo + 1, 0).getDate();
   return m[1] + ' · Pago ' + Math.min(m[1] === 'BAC' ? 15 : 30, ult) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][mo] + ' ' + y;
+}
+
+// ---------- nombres de lugares ----------
+// "PEDIDOS YA", "pedidosya", "Pedidos-Ya" → misma clave "pedidosya".
+function claveLugar(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+}
+// Abreviaturas y formas comunes (se pueden agregar más desde Análisis → "¿Son el mismo lugar?").
+const ALIAS_BASE = {
+  peya: 'PedidosYa', pedidosya: 'PedidosYa', pedidoya: 'PedidosYa', pya: 'PedidosYa',
+  ubereats: 'Uber Eats', ubereat: 'Uber Eats', uber: 'Uber',
+  maxipali: 'Maxi Palí', maxi: 'Maxi Palí', pali: 'Palí',
+  lacolonia: 'La Colonia', colonia: 'La Colonia', walmart: 'Walmart', walmat: 'Walmart', wallmart: 'Walmart',
+  pricesmart: 'PriceSmart', price: 'PriceSmart', pricemart: 'PriceSmart',
+  farmaciakielsa: 'Farmacia Kielsa', kielsa: 'Farmacia Kielsa', farmaciasaba: 'Farmacias Saba', saba: 'Farmacias Saba',
+  farmavalue: 'Farmavalue', amazon: 'Amazon', netflix: 'Netflix', spotify: 'Spotify', claro: 'Claro', tigo: 'Tigo',
+  puma: 'Puma', uno: 'Gasolinera Uno', texaco: 'Texaco', mcdonalds: "McDonald's", mcdonald: "McDonald's",
+  burgerking: 'Burger King', bk: 'Burger King', pizzahut: 'Pizza Hut', kfc: 'KFC', tiptop: 'Tip Top', pollostiptop: 'Tip Top'
+};
+let _lugCache = null, _lugFirma = '';
+// Nombre con el que se agrupa un lugar en el análisis.
+function lugarCanon(desc) {
+  const k = claveLugar(desc);
+  if (!k) return 'Sin descripción';
+  const datos = (typeof state !== 'undefined' && state.datos) || { movs: [], alias: {} };
+  const firma = datos.movs.length + '|' + JSON.stringify(datos.alias || {});
+  if (firma !== _lugFirma) { _lugCache = mapaLugares(datos); _lugFirma = firma; }
+  return _lugCache[k] || limpiarTexto(desc);
+}
+function limpiarTexto(s) { s = String(s || '').trim().replace(/\s+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
+function mapaLugares(datos) {
+  const alias = Object.assign({}, ALIAS_BASE, datos.alias || {});
+  // Por cada clave, la forma más usada (ej. "La Colonia" le gana a "la colonia").
+  const cuenta = {};
+  datos.movs.forEach(m => { if (m.tipo !== 'gasto') return; const k = claveLugar(m.descripcion); if (!k) return;
+    const t = limpiarTexto(m.descripcion); (cuenta[k] = cuenta[k] || {})[t] = (cuenta[k][t] || 0) + 1; });
+  const mapa = {};
+  Object.keys(cuenta).forEach(k => { mapa[k] = Object.entries(cuenta[k]).sort((a, b) => b[1] - a[1])[0][0]; });
+  // Los alias mandan; y si el destino también tiene alias, se sigue la cadena.
+  const resolver = (n, vueltas) => { const k2 = claveLugar(n); return vueltas < 5 && alias[k2] && alias[k2] !== n ? resolver(alias[k2], vueltas + 1) : n; };
+  Object.keys(alias).forEach(k => { mapa[k] = resolver(alias[k], 0); });
+  Object.keys(mapa).forEach(k => { mapa[k] = resolver(mapa[k], 0); });
+  return mapa;
+}
+// ¿Parecen el mismo lugar? (abreviatura, error de dedo o uno contiene al otro)
+function parecidos(a, b) {
+  if (a === b || a.length < 3 || b.length < 3) return false;
+  const [c, l] = a.length <= b.length ? [a, b] : [b, a];
+  if (l.startsWith(c) && c.length >= 4) return true;
+  if (c.length >= 5 && distancia(c, l) <= (c.length >= 8 ? 2 : 1)) return true;
+  // abreviatura: las letras de la corta aparecen en orden en la larga y empiezan igual (peya → pedidosya)
+  if (c[0] === l[0] && c.length >= 3 && l.length <= c.length * 4) {
+    let i = 0; for (const ch of l) if (ch === c[i]) i++;
+    if (i === c.length && c.slice(-2) === l.slice(-2)) return true;
+  }
+  return false;
+}
+function distancia(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
 }
 
 function bancoDe(m, mapa) {

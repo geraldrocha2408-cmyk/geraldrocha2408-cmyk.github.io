@@ -7,11 +7,7 @@ function tasaCambio() { return Number(LS.get('tasa', 36.62)) || 36.62; }
 function aCordobas(m) { return (Number(m.monto) || 0) * (m.moneda === 'USD' ? tasaCambio() : 1); }
 function cs(n) { return 'C$ ' + Math.round(n).toLocaleString('en-US'); }
 function csCorto(n) { return n >= 1e6 ? 'C$' + (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? 'C$' + Math.round(n / 1e3) + 'k' : n >= 1e3 ? 'C$' + (n / 1e3).toFixed(1) + 'k' : 'C$' + Math.round(n); }
-function normLugar(s) {
-  s = String(s || '').trim().replace(/\s+/g, ' ');
-  if (!s) return 'Sin descripción';
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+function normLugar(s) { return lugarCanon(s); }
 
 function rangoAnalisis(per, off) {
   const h = new Date(), y = h.getFullYear(), mo = h.getMonth();
@@ -108,6 +104,7 @@ function pintarAnalisis() {
 
   $('#anLugares').innerHTML = barrasH(lugares.slice(0, 8), { rank: true, total }) +
     (lugares.length > 8 ? `<div class="hint">+ ${lugares.length - 8} lugares más</div>` : '');
+  pintarParecidos();
   $('#anPersonas').innerHTML = barrasH(personas.slice(0, 10), { total });
   $('#anTarjetas').innerHTML = barrasH(tarjetas, { punto: i => claseBanco(mapa[i.k] || '') });
   $('#anQuien').innerHTML = barrasH(quien);
@@ -148,7 +145,50 @@ function pintarAnalisis() {
   window.addEventListener('scroll', ocultar, { passive: true });
 })();
 
+// ---------- unir nombres del mismo lugar ----------
+function pintarParecidos() {
+  const usos = {};
+  state.datos.movs.forEach(m => { if (m.tipo === 'gasto' && m.descripcion) { const n = lugarCanon(m.descripcion); usos[n] = (usos[n] || 0) + 1; } });
+  const nombres = Object.keys(usos).filter(n => n !== 'Sin descripción');
+  const ign = new Set(LS.get('noUnir', []));
+  const pares = [];
+  for (let i = 0; i < nombres.length; i++) for (let j = i + 1; j < nombres.length; j++) {
+    const a = nombres[i], b = nombres[j];
+    if (!parecidos(claveLugar(a), claveLugar(b))) continue;
+    const [de, aa] = usos[a] < usos[b] || (usos[a] === usos[b] && a.length < b.length) ? [a, b] : [b, a];
+    if (!ign.has(de + '→' + aa)) pares.push({ de, a: aa });
+  }
+  pares.sort((x, y) => usos[y.de] + usos[y.a] - usos[x.de] - usos[x.a]);
+  $('#anParecidos').innerHTML = pares.length ? '<div class="lbl" style="margin-top:4px">¿Son el mismo lugar?</div>' + pares.slice(0, 6).map((p, i) => `
+    <div class="unir"><div><b>${esc(p.de)}</b> <span class="hint">(${usos[p.de]})</span> → <b>${esc(p.a)}</b> <span class="hint">(${usos[p.a]})</span></div>
+    <div class="unir-btns"><button class="chip on" data-si="${i}">Unir</button><button class="chip" data-no="${i}">No</button></div></div>`).join('') : '';
+  $$('#anParecidos [data-si]').forEach(b => b.onclick = () => unirLugares([pares[+b.dataset.si]]));
+  $$('#anParecidos [data-no]').forEach(b => b.onclick = () => { const p = pares[+b.dataset.no]; LS.set('noUnir', LS.get('noUnir', []).concat(p.de + '→' + p.a)); pintarParecidos(); });
+  const ops = nombres.sort((x, y) => x.localeCompare(y, 'es')).map(n => `<option value="${esc(n)}">${esc(n)} (${usos[n]})</option>`).join('');
+  $('#unirDe').innerHTML = '<option value="">Escrito como…</option>' + ops;
+  $('#unirA').innerHTML = '<option value="">Es el mismo que…</option>' + ops;
+}
+async function unirLugares(pares) {
+  // Todas las formas que hoy se agrupan en "de" pasan a "a".
+  const lista = [];
+  pares.forEach(p => {
+    const formas = new Set([p.de]);
+    state.datos.movs.forEach(m => { if (m.descripcion && lugarCanon(m.descripcion) === p.de) formas.add(m.descripcion); });
+    formas.forEach(f => lista.push({ de: f, a: p.a }));
+  });
+  try {
+    const r = await api('addAlias', { pares: lista });
+    state.datos.alias = r.alias || state.datos.alias; guardarCache();
+    toast('Listo: ' + pares.map(p => p.de + ' → ' + p.a).join(', ')); pintarAnalisis();
+  } catch (e) { toast(e.message || 'No se pudo unir'); }
+}
+
 function iniciarAnalisis() {
+  $('#btnUnir').onclick = () => {
+    const de = $('#unirDe').value, a = $('#unirA').value;
+    if (!de || !a || de === a) return toast('Elige dos nombres distintos');
+    unirLugares([{ de, a }]);
+  };
   segmento('#anPer', v => { AN.per = v; pintarAnalisis(); });
   segmento('#anAmb', v => { AN.ambito = v; pintarAnalisis(); });
   $('#anTasa').onchange = () => { const v = Number($('#anTasa').value); if (v > 0) { LS.set('tasa', v); pintarAnalisis(); } };

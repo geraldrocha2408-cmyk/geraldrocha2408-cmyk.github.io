@@ -48,7 +48,7 @@ function actualizarModo() {
 async function cargar(silencioso) {
   try {
     const d = await api('init');
-    state.datos = { personas: d.personas || [], tarjetas: d.tarjetas || [], movs: d.movs || [] };
+    state.datos = { personas: d.personas || [], tarjetas: d.tarjetas || [], movs: d.movs || [], alias: d.alias || {} };
     guardarCache();
     pintarTodo();
     if (!silencioso) toast('Datos actualizados');
@@ -175,7 +175,7 @@ async function guardar() {
   if (state.tipo === 'gasto' && !state.tarjeta) return toast('Elige la tarjeta');
   const fecha = $('#fFecha').value || hoyISO();
   const yo = cfg().yo;
-  const desc = $('#fDesc').value.trim();
+  const desc = descGuardar($('#fDesc').value);
   const com = $('#fCom').value.trim();
   let items;
 
@@ -264,8 +264,21 @@ function quitarFoto() {
   $('#fotoPrev').classList.add('hidden'); $('#fotoBtns').classList.remove('hidden');
 }
 
+// Si lo escrito es una forma conocida de un lugar (PEYA → PedidosYa), se guarda con el nombre bueno.
+function descGuardar(t) {
+  t = String(t || '').trim(); if (!t) return '';
+  const k = claveLugar(t), c = lugarCanon(t);
+  const conocido = ALIAS_BASE[k] || (state.datos.alias || {})[k] || state.datos.movs.some(m => m.tipo === 'gasto' && claveLugar(m.descripcion) === k);
+  return conocido && c !== 'Sin descripción' ? c : t;
+}
+function avisoDesc() {
+  const t = $('#fDesc').value.trim(), g = descGuardar(t);
+  $('#descCanon').classList.toggle('hidden', !t || g === t);
+  $('#descCanon').innerHTML = '✓ Se guardará como <b>' + esc(g) + '</b>';
+}
+
 function limpiarForm() {
-  $('#fMonto').value = ''; $('#fDesc').value = ''; $('#fCom').value = '';
+  $('#fMonto').value = ''; $('#fDesc').value = ''; $('#fCom').value = ''; $('#descCanon').classList.add('hidden');
   quitarFoto();
   $('#fFecha').value = hoyISO();
   state.personas = [];
@@ -292,8 +305,10 @@ function pintarUltimos() {
   const ult = state.datos.movs.slice().sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || ''))).slice(0, 6);
   $('#ultimos').innerHTML = ult.length ? ult.map(m => filaMov(m, true, true, true)).join('') : '<li class="empty" style="display:block">Todavía no hay movimientos.</li>';
   $$('#ultimos [data-borrar]').forEach(b => b.onclick = () => borrarMov(b.dataset.borrar));
-  const descs = [...new Set(state.datos.movs.map(m => m.descripcion).filter(d => d && d !== 'Abono'))].slice(-80);
-  $('#sugDesc').innerHTML = descs.map(d => `<option value="${esc(d)}">`).join('');
+  // Sugerencias: los lugares ya conocidos, escritos bien, los más usados primero.
+  const usos = {};
+  state.datos.movs.forEach(m => { if (m.tipo === 'gasto' && m.descripcion) { const n = lugarCanon(m.descripcion); usos[n] = (usos[n] || 0) + 1; } });
+  $('#sugDesc').innerHTML = Object.keys(usos).sort((a, b) => usos[b] - usos[a]).slice(0, 120).map(d => `<option value="${esc(d)}">`).join('');
 }
 
 // ---------- movimientos ----------
@@ -683,6 +698,7 @@ function iniciar() {
   });
   segmento('#abonoSeg', v => { state.abonoBanco = v; });
   iniciarAnalisis();
+  $('#fDesc').addEventListener('input', avisoDesc);
   $('#btnFotoCam').onclick = () => $('#fFotoCam').click();
   $('#btnFotoGal').onclick = () => $('#fFotoGal').click();
   $('#fFotoCam').onchange = () => tomarFoto($('#fFotoCam'));

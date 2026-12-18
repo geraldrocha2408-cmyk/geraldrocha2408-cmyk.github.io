@@ -217,3 +217,11 @@ nav.tabs button { font-size: 10.5px; }
 .foto-ok { color: var(--ok); font-weight: 800; margin-bottom: 6px; }
 .foto-quitar { border: 0; background: #fff; color: var(--danger); border-radius: 10px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 a.comp { color: var(--brand-2); font-weight: 700; text-decoration: none; white-space: nowrap; }
+
+.unir { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line, #eef0f6); font-size: 14px; }
+.unir-btns { display: flex; gap: 6px; flex: none; }
+.unir-btns .chip { padding: 6px 12px; }
+.unir-manual { margin-top: 12px; }
+.unir-manual summary { color: var(--brand-2); font-weight: 700; cursor: pointer; font-size: 14px; }
+.unir-manual select { width: 100%; margin-top: 8px; }
+#descCanon { color: var(--ok); margin-top: 6px; }
