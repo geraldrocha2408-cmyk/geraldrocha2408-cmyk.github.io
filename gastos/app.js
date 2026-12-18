@@ -200,6 +200,10 @@ async function guardar() {
     }));
   }
 
+  // Queda fijado a qué estado de cuenta pertenece, con el día de corte de su tarjeta.
+  const mapaB = bancosMapa(), diasB = diasCorte();
+  items.forEach(i => { const c = corteDe(i, mapaB, diasB); if (c) i.corte = c; });
+
   // Lo mostramos de inmediato y lo enviamos.
   state.datos.movs = state.datos.movs.concat(items.map(i => {
     const m = Object.assign({ creado: new Date().toISOString(), _pend: true }, i);
@@ -353,7 +357,17 @@ function movsModo() {
   const dias = diasCorte();
   return state.datos.movs.filter(m => bancoDe(m, mapa) === state.modo).map(m => Object.assign({ _c: corteDe(m, mapa, dias) }, m));
 }
-function diasCorte() { return { BAC: diaCorte('BAC'), Banpro: diaCorte('Banpro') }; }
+// Días de corte: por tarjeta ("t:Walmart": 10) y por banco (el más tardío de sus tarjetas, para abonos y rangos).
+const CORTE_INICIAL = { Amex: 3, 'La Colonia': 3, Walmart: 10, Gold: 13, Uno: 13 };
+function corteTarjeta(nombre, banco) {
+  const g = LS.get('cortesTarjeta', {});
+  return Number(g[nombre] || CORTE_INICIAL[nombre] || (banco === 'BAC' ? 3 : 13));
+}
+function diasCorte() {
+  const d = { BAC: diaCorte('BAC'), Banpro: diaCorte('Banpro') };
+  state.datos.tarjetas.forEach(t => { if (t.banco) d['t:' + t.nombre] = corteTarjeta(t.nombre, t.banco); });
+  return d;
+}
 // Si las fechas elegidas son exactamente un estado de cuenta, se filtra por estado (no por fechas).
 function corteActivo() {
   if (state.modo === 'general') return null;
@@ -365,7 +379,15 @@ function ecDe(lista, desde, hasta) { const k = corteActivo(); return k ? estadoC
 function enPeriodo(m, desde, hasta) { const k = corteActivo(); return k ? m._c === k : (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta); }
 function etiquetaModo() { const k = corteActivo(); return k ? etqPago(k) : state.modo === 'BAC' ? 'Tarjetas BAC' : state.modo === 'Banpro' ? 'Tarjetas Banpro' : ''; }
 // Día de corte de cada banco (las compras hasta ese día entran al estado que se paga el 15 / el 30).
-function diaCorte(banco) { return Number(LS.get(banco === 'BAC' ? 'corteBAC' : 'corteBanpro', banco === 'BAC' ? 3 : 12)); }
+function diaCorte(banco) {
+  const ds = state.datos.tarjetas.filter(t => t.banco === banco).map(t => corteTarjeta(t.nombre, banco));
+  return ds.length ? Math.max(...ds) : (banco === 'BAC' ? 3 : 13);
+}
+function textoCortes(banco) {
+  const g = {};
+  state.datos.tarjetas.filter(t => t.banco === banco).forEach(t => { const d = corteTarjeta(t.nombre, banco); (g[d] = g[d] || []).push(t.nombre); });
+  return Object.keys(g).sort((a, b) => a - b).map(d => g[d].join(' y ') + (g[d].length > 1 ? ' cortan el ' : ' corta el ') + d).join('; ');
+}
 function diaPago(banco, y, m) { const ult = new Date(y, m + 1, 0).getDate(); return Math.min(banco === 'BAC' ? 15 : 30, ult); }
 const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 // off = 0: estado en curso; -1: el último cerrado; -2: el anterior…
@@ -388,10 +410,21 @@ function pintarPresets() {
     $$('#presets .chip').forEach(x => x.classList.toggle('on', x === c)); pintarResumen();
   });
   const c = diaCorte(state.modo);
-  $('#notaCorte').innerHTML = state.modo === 'BAC' ? `Solo tarjetas <b>BAC</b> (Amex, La Colonia) y abonos para BAC. Cada estado junta las compras del ${c + 1} al ${c} del mes siguiente y se paga el 15.`
-    : state.modo === 'Banpro' ? `Solo tarjetas <b>Banpro</b> (Uno, Gold, Walmart) y abonos para Banpro. Cada estado junta las compras del ${c + 1} al ${c} del mes siguiente y se paga el 30.`
+  $('#notaCorte').innerHTML = state.modo === 'BAC' ? `Solo tarjetas <b>BAC</b> (Amex, La Colonia) y abonos para BAC. ${textoCortes('BAC')}. Se paga el 15.`
+    : state.modo === 'Banpro' ? `Solo tarjetas <b>Banpro</b> (Uno, Gold, Walmart) y abonos para Banpro. ${textoCortes('Banpro')}. Se paga el 30.`
     : 'Todos los gastos y abonos, de todas las tarjetas.';
 }
+function pintarCortes() {
+  const ts = state.datos.tarjetas.filter(t => t.banco === 'BAC' || t.banco === 'Banpro');
+  $('#aCortes').innerHTML = ts.map(t => `<div><label class="lbl">${esc(t.nombre)} <span class="hint">${esc(t.banco)}</span></label>
+    <input type="number" min="1" max="28" inputmode="numeric" data-t="${esc(t.nombre)}" value="${corteTarjeta(t.nombre, t.banco)}"></div>`).join('');
+  $$('#aCortes input').forEach(i => i.onchange = () => {
+    const v = Math.round(Number(i.value)); if (!(v >= 1 && v <= 28)) return toast('Pon un día del 1 al 28');
+    const g = LS.get('cortesTarjeta', {}); g[i.dataset.t] = v; LS.set('cortesTarjeta', g);
+    toast('Corte de ' + i.dataset.t + ' guardado: día ' + v); if (state.modo !== 'general') pintarPresets();
+  });
+}
+
 function rango(p) {
   if (/^c-?\d+$/.test(p)) return rangoCorte(state.modo, Number(p.slice(1)));
   const h = new Date();
@@ -556,6 +589,7 @@ function pintarAjustes() {
   $('#bloqueUrl').classList.toggle('hidden', !!(window.APP_CONFIG && window.APP_CONFIG.url));
   $('#aUrl').placeholder = (window.APP_CONFIG && window.APP_CONFIG.url) ? 'Usando la de config.js' : 'https://script.google.com/macros/s/…/exec';
   $('#aPersonas').innerHTML = state.datos.personas.map(p => `<span class="chip">${esc(p.nombre)}${p.yo ? '<small>gasto propio</small>' : ''}</span>`).join('');
+  pintarCortes();
   $('#aTarjetas').innerHTML = state.datos.tarjetas.map(t => `<span class="chip">${esc(t.nombre)}${t.banco ? `<small>${esc(t.banco)}</small>` : ''}</span>`).join('');
   $('#aEstado').textContent = esDemo() ? 'Modo demo: los datos se guardan solo en este celular.' : (cfg().clave ? 'Conectado al Google Sheet ✓' : 'Escribe la clave y toca Guardar y conectar.');
 }
@@ -638,10 +672,7 @@ function iniciar() {
   $('#fFotoCam').onchange = () => tomarFoto($('#fFotoCam'));
   $('#fFotoGal').onchange = () => tomarFoto($('#fFotoGal'));
   $('#btnFotoQuitar').onclick = quitarFoto;
-  [['#aCorteBAC', 'corteBAC', 'BAC'], ['#aCorteBanpro', 'corteBanpro', 'Banpro']].forEach(([sel, k, b]) => {
-    $(sel).value = diaCorte(b);
-    $(sel).onchange = () => { const v = Math.round(Number($(sel).value)); if (v >= 1 && v <= 28) { LS.set(k, v); toast('Día de corte guardado'); if (state.modo !== 'general') pintarPresets(); } };
-  });
+  pintarCortes();
   ['#rDesde', '#rHasta'].forEach(s => $(s).addEventListener('change', pintarResumen));
   $('#resVolver').onclick = () => { state.detalle = null; pintarResumen(); };
   $('#aYo').addEventListener('change', () => { guardarCfg(); pintarAjustes(); });

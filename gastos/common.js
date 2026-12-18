@@ -156,7 +156,7 @@ function estadoCuenta(movsPersona, desde, hasta, campo) {
 function corteDe(m, mapa, dias) {
   if (m.corte) return String(m.corte);
   const b = m.banco || bancoDe(m, mapa); if (!b || !m.fecha) return '';
-  const d = (dias || {})[b] || (b === 'BAC' ? 3 : 12);
+  const d = (m.tipo !== 'abono' && (dias || {})['t:' + m.tarjeta]) || (dias || {})[b] || (b === 'BAC' ? 3 : 13);
   let [y, mo, da] = String(m.fecha).split('-').map(Number);
   if (da > d) { mo++; if (mo > 12) { mo = 1; y++; } }
   return b + ' ' + y + '-' + String(mo).padStart(2, '0');
