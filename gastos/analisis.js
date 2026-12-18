@@ -40,7 +40,7 @@ function agrupar(lista, clave) {
 function barrasH(items, opts) {
   opts = opts || {};
   if (!items.length) return '<div class="an-vacio">Sin datos en este periodo</div>';
-  const max = Math.max(...items.map(i => i.total)) || 1, tot = items.reduce((a, i) => a + i.total, 0) || 1;
+  const max = Math.max(...items.map(i => i.total)) || 1, tot = opts.total || items.reduce((a, i) => a + i.total, 0) || 1;
   return '<div class="hbars">' + items.map((i, ix) => {
     const pct = Math.round(i.total / tot * 100);
     const tip = `${esc(i.k)}<br><b>${cs(i.total)}</b> · ${i.n} gasto${i.n === 1 ? '' : 's'} · ${pct}% del total`;
@@ -106,9 +106,9 @@ function pintarAnalisis() {
   });
   const quien = agrupar(act, m => m.registradoPor || 'Sin dato');
 
-  $('#anLugares').innerHTML = barrasH(lugares.slice(0, 8), { rank: true }) +
+  $('#anLugares').innerHTML = barrasH(lugares.slice(0, 8), { rank: true, total }) +
     (lugares.length > 8 ? `<div class="hint">+ ${lugares.length - 8} lugares más</div>` : '');
-  $('#anPersonas').innerHTML = barrasH(personas.slice(0, 10));
+  $('#anPersonas').innerHTML = barrasH(personas.slice(0, 10), { total });
   $('#anTarjetas').innerHTML = barrasH(tarjetas, { punto: i => claseBanco(mapa[i.k] || '') });
   $('#anQuien').innerHTML = barrasH(quien);
   const maxS = Math.max(...semana.map(s => s.total)) || 1;
