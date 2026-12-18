@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Control de Gastos Familia Rocha Salinas</title>
+<meta name="theme-color" content="#1f3a5f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos RS">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="ttl"><div class="fam">Familia Rocha Salinas</div><h1 id="titulo">Registrar</h1></div>
+  <span id="pend" class="pill warn hidden"></span>
+  <span id="modo" class="pill"></span>
+</header>
+
+<main>
+  <!-- REGISTRAR -->
+  <section id="v-registrar" class="view active">
+    <div class="card">
+      <div class="seg" id="tipoSeg">
+        <button data-v="gasto" class="on">Gasto</button>
+        <button data-v="abono">Abono / me pagaron</button>
+      </div>
+
+      <label class="lbl">Monto</label>
+      <div class="row">
+        <input id="fMonto" class="monto" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        <div class="seg" id="monSeg" style="flex:0 0 120px">
+          <button data-v="NIO" class="on">C$</button>
+          <button data-v="USD">US$</button>
+        </div>
+      </div>
+
+      <div id="bloqueGasto">
+        <label class="lbl">¿Qué fue?</label>
+        <input id="fDesc" type="text" placeholder="Ej. Maxi Palí, farmacia, colegio…" autocomplete="off" list="sugDesc">
+        <datalist id="sugDesc"></datalist>
+
+        <label class="lbl">Tarjeta</label>
+        <div class="chips" id="chipsTarjeta"></div>
+      </div>
+
+      <label class="lbl" id="lblPara">¿A quién le corresponde? <span class="hint">(toca varios si es compartido)</span></label>
+      <div class="chips" id="chipsPersona"></div>
+
+      <div id="bloqueSplit" class="hidden">
+        <label class="lbl">¿Cómo se divide?</label>
+        <div class="seg" id="splitSeg">
+          <button data-v="iguales" class="on">Partes iguales</button>
+          <button data-v="manual">Montos distintos</button>
+        </div>
+        <div id="splitLineas"></div>
+        <div id="splitHint" class="hint"></div>
+      </div>
+
+      <label class="lbl">Fecha</label>
+      <input id="fFecha" type="date">
+
+      <label class="lbl">Comentario <span class="hint">(opcional)</span></label>
+      <input id="fCom" type="text" placeholder="Ej. zapatos de Briana" autocomplete="off">
+
+      <button class="btn" id="btnGuardar">Guardar</button>
+    </div>
+    <div class="card" id="ultimosCard">
+      <h2>Últimos registrados</h2>
+      <ul class="list" id="ultimos"></ul>
+    </div>
+  </section>
+
+  <!-- MOVIMIENTOS -->
+  <section id="v-movs" class="view">
+    <div class="card">
+      <div class="row">
+        <select id="mPersona"><option value="">Todas las personas</option></select>
+        <select id="mTarjeta"><option value="">Todas las tarjetas</option></select>
+      </div>
+      <select id="mQuien" style="margin-top:8px"><option value="">Registrado por cualquiera</option></select>
+      <input id="mBuscar" type="search" placeholder="Buscar…" style="margin-top:8px">
+    </div>
+    <div id="movsLista"></div>
+  </section>
+
+  <!-- RESUMEN -->
+  <section id="v-resumen" class="view">
+    <div class="card">
+      <div class="chips" id="presets">
+        <button class="chip" data-p="mes">Este mes</button>
+        <button class="chip" data-p="mesAnt">Mes pasado</button>
+        <button class="chip" data-p="30">Últimos 30 días</button>
+        <button class="chip" data-p="todo">Todo</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div><label class="lbl">Desde</label><input id="rDesde" type="date"></div>
+        <div><label class="lbl">Hasta</label><input id="rHasta" type="date"></div>
+      </div>
+    </div>
+
+    <div id="resLista">
+      <div class="card">
+        <h2>Por cobrar</h2>
+        <div id="resPersonas"></div>
+      </div>
+      <div class="card">
+        <h2>Gastado por tarjeta en el periodo</h2>
+        <div id="resTarjetas"></div>
+      </div>
+      <div class="card">
+        <h2>Gastos propios del hogar en el periodo</h2>
+        <div id="resYo"></div>
+      </div>
+      <div class="card">
+        <h2>¿Quién registró? (periodo)</h2>
+        <div id="resQuien"></div>
+        <div class="hint">Toca un nombre para ver sus registros en Movimientos.</div>
+      </div>
+    </div>
+
+    <div id="resDetalle" class="hidden">
+      <button class="back" id="resVolver">‹ Volver</button>
+      <div class="card saldo-hero">
+        <h2 id="detNombre"></h2>
+        <div id="detTotales"></div>
+      </div>
+      <div class="card">
+        <button class="btn wa" id="btnWa" style="margin-top:0">Enviar por WhatsApp</button>
+        <button class="btn sec" id="btnCopiar">Copiar texto</button>
+        <button class="btn ghost" id="btnLink">Copiar link de su resumen</button>
+        <pre class="wa" id="detTexto"></pre>
+      </div>
+      <div class="card">
+        <h2>Detalle</h2>
+        <ul class="list" id="detLista"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="v-ajustes" class="view">
+    <div class="card">
+      <h2>¿Quién usa este celular?</h2>
+      <div class="chips" id="quienChips">
+        <button class="chip" data-q="Gerald">Gerald</button>
+        <button class="chip" data-q="Betzayra">Betzayra</button>
+      </div>
+      <input id="aYo" type="text" placeholder="Otro nombre" style="margin-top:10px">
+      <div class="hint">Cada gasto queda marcado con quién lo registró ("por Gerald" o "por Betzayra").</div>
+    </div>
+    <div class="card">
+      <h2>Conexión</h2>
+      <label class="lbl">Clave de la app</label>
+      <input id="aClave" type="password" autocomplete="off" placeholder="La de la hoja Config del Sheet">
+      <label class="lbl">URL del servicio (Apps Script)</label>
+      <input id="aUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="hint">Si ya está en config.js no hace falta ponerla aquí. Vacía = modo demo.</div>
+      <button class="btn" id="btnConectar">Guardar y conectar</button>
+      <div id="aEstado" class="hint"></div>
+    </div>
+    <div class="card">
+      <h2>Personas</h2>
+      <div class="chips" id="aPersonas"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="aNuevaPersona" type="text" placeholder="Nombre nuevo">
+        <button class="btn sm" id="btnAddPersona" style="flex:none">Agregar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Tarjetas</h2>
+      <div class="chips" id="aTarjetas"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="aNuevaTarjeta" type="text" placeholder="Nombre">
+        <input id="aNuevoBanco" type="text" placeholder="Banco" style="flex:0 0 110px">
+        <button class="btn sm" id="btnAddTarjeta" style="flex:none">Agregar</button>
+      </div>
+      <div class="hint">Para quitar o renombrar, edítalo en el Google Sheet (columna Activo = no).</div>
+    </div>
+    <div class="card">
+      <button class="btn sec" id="btnRecargar" style="margin-top:0">Actualizar datos</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-v="registrar" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Registrar</button>
+  <button data-v="movs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Movimientos</button>
+  <button data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
+  <button data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
+</nav>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
