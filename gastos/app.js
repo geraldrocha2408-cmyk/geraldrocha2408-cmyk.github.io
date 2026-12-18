@@ -571,6 +571,17 @@ window.addEventListener('appinstalled', () => { eventoInstalar = null; pintarIns
 // ---------- inicio ----------
 function iniciar() {
   $('#fFecha').value = hoyISO();
+  // Si la app quedó abierta de un día para otro, al volver a ella pone la fecha de hoy
+  // (solo si no cambiaste la fecha a mano).
+  let fechaAuto = hoyISO();
+  const refrescarFecha = () => {
+    if (document.visibilityState !== 'visible') return;
+    const hoy = hoyISO();
+    if (hoy !== fechaAuto && $('#fFecha').value === fechaAuto) $('#fFecha').value = hoy;
+    fechaAuto = hoy;
+  };
+  document.addEventListener('visibilitychange', refrescarFecha);
+  window.addEventListener('focus', refrescarFecha);
   segmento('#tipoSeg', v => { state.tipo = v; aplicarTipo(); });
   segmento('#monSeg', v => { state.moneda = v; revisarSplit(); });
   segmento('#splitSeg', v => { state.split = v; pintarSplit(); });
