@@ -407,10 +407,11 @@ function pintarAjustes() {
   $('#aYo').value = c.yo; $('#aClave').value = c.clave;
   $$('#quienChips .chip').forEach(b => b.classList.toggle('on', b.dataset.q === c.yo));
   $('#aUrl').value = LS.get('cfg', {}).url || '';
+  $('#bloqueUrl').classList.toggle('hidden', !!(window.APP_CONFIG && window.APP_CONFIG.url));
   $('#aUrl').placeholder = (window.APP_CONFIG && window.APP_CONFIG.url) ? 'Usando la de config.js' : 'https://script.google.com/macros/s/…/exec';
   $('#aPersonas').innerHTML = state.datos.personas.map(p => `<span class="chip">${esc(p.nombre)}${p.yo ? '<small>gasto propio</small>' : ''}</span>`).join('');
   $('#aTarjetas').innerHTML = state.datos.tarjetas.map(t => `<span class="chip">${esc(t.nombre)}${t.banco ? `<small>${esc(t.banco)}</small>` : ''}</span>`).join('');
-  $('#aEstado').textContent = esDemo() ? 'Modo demo: los datos se guardan solo en este celular.' : 'Conectado al Google Sheet.';
+  $('#aEstado').textContent = esDemo() ? 'Modo demo: los datos se guardan solo en este celular.' : (cfg().clave ? 'Conectado al Google Sheet ✓' : 'Escribe la clave y toca Guardar y conectar.');
 }
 
 function guardarCfg() {
@@ -435,6 +436,7 @@ const instalada = () => matchMedia('(display-mode: standalone)').matches || navi
 function ayudaInstalar() {
   const ua = navigator.userAgent;
   if (/iPhone|iPad|iPod/.test(ua)) return 'En iPhone: abre este link en <b>Safari</b>, toca el botón Compartir (cuadro con flecha ⬆️) y elige <b>"Agregar a pantalla de inicio"</b>.';
+  if (/SamsungBrowser/.test(ua)) return 'En Samsung Internet: toca el ícono <b>⬇</b> que aparece en la barra de direcciones (junto al link), o el menú <b>☰</b> → <b>"Agregar página a"</b> → <b>"Pantalla de inicio"</b>.';
   if (/Android/.test(ua)) return 'En Android: en Chrome toca el menú <b>⋮</b> (arriba a la derecha) y elige <b>"Agregar a la pantalla principal"</b> o <b>"Instalar app"</b>. Si abriste el link desde WhatsApp, primero toca ⋮ → <b>"Abrir en Chrome"</b>.';
   return 'En la computadora: en Chrome busca el ícono de instalar (pantalla con flecha) al lado derecho de la barra de direcciones, o menú ⋮ → <b>"Transmitir, guardar y compartir"</b> → <b>"Instalar página como app"</b>.';
 }

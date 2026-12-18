@@ -159,12 +159,15 @@
       <div class="hint">Cada gasto queda marcado con quién lo registró ("por Gerald" o "por Betzayra").</div>
     </div>
     <div class="card">
-      <h2>Conexión</h2>
+      <h2>Clave</h2>
       <label class="lbl">Clave de la app</label>
       <input id="aClave" type="password" autocomplete="off" placeholder="La de la hoja Config del Sheet">
-      <label class="lbl">URL del servicio (Apps Script)</label>
-      <input id="aUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec">
-      <div class="hint">Si ya está en config.js no hace falta ponerla aquí. Vacía = modo demo.</div>
+      <div class="hint">La clave te la da Gerald (está en el Google Sheet, hoja Config).</div>
+      <div id="bloqueUrl">
+        <label class="lbl">URL del servicio (Apps Script)</label>
+        <input id="aUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+        <div class="hint">Vacía = modo demo.</div>
+      </div>
       <button class="btn" id="btnConectar">Guardar y conectar</button>
       <div id="aEstado" class="hint"></div>
     </div>
