@@ -5,7 +5,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 
 const state = {
   datos: LS.get('cache', { personas: [], tarjetas: [], movs: [] }),
-  tipo: 'gasto', moneda: 'NIO', abonoBanco: '', modo: 'general', tarjeta: LS.get('ultTarjeta', ''), personas: [], split: 'iguales',
+  tipo: 'gasto', moneda: 'NIO', abonoCorte: '', abonoManual: false, modo: 'general', tarjeta: LS.get('ultTarjeta', ''), personas: [], split: 'iguales',
   detalle: null
 };
 
@@ -104,11 +104,49 @@ function pintarChips() {
   $('#chipNueva').onclick = nuevaPersonaRapida;
   $$('#chipsPersona .chip[data-p]').forEach(b => b.onclick = () => {
     const n = b.dataset.p;
-    if (state.tipo === 'abono') state.personas = [n];
+    if (state.tipo === 'abono') { state.personas = [n]; state.abonoManual = false; }
     else state.personas = state.personas.includes(n) ? state.personas.filter(x => x !== n) : state.personas.concat(n);
-    pintarChips();
+    pintarChips(); pintarAbonoCortes();
   });
   pintarSplit();
+}
+
+// ---------- abono: a qué estado de cuenta se aplica ----------
+// Estados de cuenta de una persona, con lo que debe en cada uno (gastos − abonos de ese estado).
+function estadosDePersona(nombre) {
+  const mapa = bancosMapa(), g = {};
+  state.datos.movs.forEach(m => {
+    if (m.persona !== nombre) return;
+    const k = corteDe(m, mapa); if (!k || !estadoPorId(k.split(' ')[0])) return;
+    const x = g[k] = g[k] || { k, NIO: 0, USD: 0, gastos: 0 };
+    const v = (m.tipo === 'abono' ? -1 : 1) * (Number(m.monto) || 0);
+    x[m.moneda === 'USD' ? 'USD' : 'NIO'] += v; if (m.tipo === 'gasto') x.gastos++;
+  });
+  return Object.values(g).filter(x => x.gastos).sort((a, b) => fechaPagoDe(b.k) - fechaPagoDe(a.k));
+}
+function sugerirEstado(lista) {
+  const hoy = hoyISO(), mon = state.moneda === 'USD' ? 'USD' : 'NIO', monto = numero($('#fMonto').value);
+  // 1) si el monto es exactamente lo que debe en un estado, ese.
+  const exacto = monto > 0 && lista.find(x => Math.abs(x[mon] - monto) < 0.5);
+  if (exacto) return exacto.k;
+  // 2) el estado que ya cortó y se está pagando (el pago más próximo que aún debe).
+  const debe = lista.filter(x => x.NIO > 0.5 || x.USD > 0.01);
+  const cortados = debe.filter(x => comprasDe(x.k)[1] < hoy).sort((a, b) => fechaPagoDe(a.k) - fechaPagoDe(b.k));
+  const vigente = cortados.find(x => isoDe(fechaPagoDe(x.k)) >= hoy) || cortados[cortados.length - 1];
+  return (vigente || debe[0] || { k: '' }).k;
+}
+function pintarAbonoCortes() {
+  if (state.tipo !== 'abono') return;
+  const n = state.personas[0];
+  if (!n) { $('#abonoCortes').innerHTML = ''; $('#abonoHint').textContent = 'Elige primero quién pagó y aquí salen sus estados de cuenta.'; return; }
+  const lista = estadosDePersona(n).slice(0, 6);
+  if (!state.abonoManual) state.abonoCorte = sugerirEstado(lista);
+  if (state.abonoCorte && !lista.some(x => x.k === state.abonoCorte)) lista.unshift({ k: state.abonoCorte, NIO: 0, USD: 0 });
+  $('#abonoCortes').innerHTML = lista.map(x => `<button class="chip ${x.k === state.abonoCorte ? 'on' : ''}" data-k="${esc(x.k)}">${esc(etqPago(x.k))}<small>${(x.NIO > 0.5 || x.USD > 0.01) ? 'debe ' + esc(textoMontos({ NIO: Math.max(0, x.NIO), USD: Math.max(0, x.USD) })) : 'al día'}</small></button>`).join('')
+    + `<button class="chip ${!state.abonoCorte ? 'on' : ''}" data-k="">Sin estado de cuenta</button>`;
+  $$('#abonoCortes .chip').forEach(b => b.onclick = () => { state.abonoCorte = b.dataset.k; state.abonoManual = true; pintarAbonoCortes(); });
+  $('#abonoHint').textContent = !lista.length ? n + ' no tiene gastos con tarjeta: el abono queda general.'
+    : state.abonoManual ? '' : state.abonoCorte ? 'Sugerido: el estado de cuenta que se está pagando. Toca otro si es para otro.' : '';
 }
 
 async function nuevaPersonaRapida() {
@@ -162,6 +200,7 @@ function aplicarTipo() {
   const abono = state.tipo === 'abono';
   $('#bloqueGasto').classList.toggle('hidden', abono);
   $('#bloqueAbono').classList.toggle('hidden', !abono);
+  pintarAbonoCortes();
   $('#lblPara').innerHTML = abono ? '¿Quién te pagó?' : '¿A quién le corresponde? <span class="hint">(toca varios si es compartido)</span>';
   if (abono && state.personas.length > 1) state.personas = [state.personas[0]];
   $('#btnGuardar').textContent = abono ? 'Guardar abono' : 'Guardar gasto';
@@ -181,7 +220,7 @@ async function guardar() {
 
   if (state.tipo === 'abono') {
     if (!state.foto && !confirm('No le tomaste foto al comprobante. ¿Guardar el abono sin foto?')) return;
-    items = [{ id: uid(), fecha, tipo: 'abono', descripcion: 'Abono', monto: total, moneda: state.moneda, tarjeta: state.abonoBanco,
+    items = [{ id: uid(), fecha, tipo: 'abono', descripcion: 'Abono', monto: total, moneda: state.moneda, tarjeta: state.abonoCorte ? state.abonoCorte.split(' ')[0] : '', corte: state.abonoCorte,
       persona: state.personas[0], grupo: '', comentario: com, registradoPor: yo }];
     if (state.foto) items[0].foto = state.foto;
   } else {
@@ -201,8 +240,8 @@ async function guardar() {
   }
 
   // Queda fijado a qué estado de cuenta pertenece, con el día de corte de su tarjeta.
-  const mapaB = bancosMapa(), diasB = diasCorte();
-  items.forEach(i => { const c = corteDe(i, mapaB, diasB); if (c) i.corte = c; });
+  const mapaB = bancosMapa();
+  items.forEach(i => { const c = corteDe(i, mapaB); if (c) i.corte = c; else delete i.corte; });
 
   // Lo mostramos de inmediato y lo enviamos.
   state.datos.movs = state.datos.movs.concat(items.map(i => {
@@ -281,14 +320,15 @@ function limpiarForm() {
   $('#fMonto').value = ''; $('#fDesc').value = ''; $('#fCom').value = ''; $('#descCanon').classList.add('hidden');
   quitarFoto();
   $('#fFecha').value = hoyISO();
-  state.personas = [];
+  state.personas = []; state.abonoCorte = ''; state.abonoManual = false;
   pintarChips();
 }
 
 function filaMov(m, conPersona, conFecha, conBorrar) {
   const s = [];
   if (conPersona) s.push(esc(m.persona));
-  if (m.tarjeta) s.push(m.tipo === 'abono' ? 'corte ' + esc(m.tarjeta) : esc(m.tarjeta));
+  if (m.tipo === 'abono') { const k = m.corte ? corteDe(m) : ''; if (k) s.push('para ' + esc(etqPago(k))); else if (m.tarjeta) s.push(esc(m.tarjeta)); }
+  else if (m.tarjeta) s.push(esc(m.tarjeta));
   if (m.comentario) s.push(esc(m.comentario));
   if (m.comprobante) s.push(`<a class="comp" href="${esc(m.comprobante)}" target="_blank" rel="noopener">📎 Ver comprobante</a>`);
   else if (m._foto) s.push('📎 subiendo foto…');
@@ -369,51 +409,34 @@ function bancosMapa() { const b = {}; state.datos.tarjetas.forEach(t => b[t.nomb
 function movsModo() {
   if (state.modo === 'general') return state.datos.movs;
   const mapa = bancosMapa();
-  const dias = diasCorte();
-  return state.datos.movs.filter(m => bancoDe(m, mapa) === state.modo).map(m => Object.assign({ _c: corteDe(m, mapa, dias) }, m));
+  return state.datos.movs.filter(m => grupoDe(m, mapa) === state.modo).map(m => Object.assign({ _c: corteDe(m, mapa) }, m));
 }
-// Días de corte: por tarjeta ("t:Walmart": 10) y por banco (el más tardío de sus tarjetas, para abonos y rangos).
-const CORTE_INICIAL = { Amex: 3, 'La Colonia': 3, Walmart: 10, Gold: 13, Uno: 13 };
-function corteTarjeta(nombre, banco) {
-  const g = LS.get('cortesTarjeta', {});
-  return Number(g[nombre] || CORTE_INICIAL[nombre] || (banco === 'BAC' ? 3 : 13));
+// Estado de cuenta "off" de un grupo: 0 = en curso (aún no corta), -1 = el último que cortó, -2 = el anterior…
+function claveOff(id, off) {
+  const e = estadoPorId(id); if (!e) return '';
+  const r = /(\d{4})-(\d{2})$/.exec(clavePorFecha(e, hoyISO()));
+  let y = +r[1], mo = +r[2] + off; while (mo < 1) { mo += 12; y--; } while (mo > 12) { mo -= 12; y++; }
+  return id + ' ' + y + '-' + String(mo).padStart(2, '0');
 }
-function diasCorte() {
-  const d = { BAC: diaCorte('BAC'), Banpro: diaCorte('Banpro') };
-  state.datos.tarjetas.forEach(t => { if (t.banco) d['t:' + t.nombre] = corteTarjeta(t.nombre, t.banco); });
-  return d;
-}
+function rangoCorte(id, off) { return comprasDe(claveOff(id, off)) || ['', '']; }
 // Si las fechas elegidas son exactamente un estado de cuenta, se filtra por estado (no por fechas).
 function corteActivo() {
   if (state.modo === 'general') return null;
   const d = $('#rDesde').value, h = $('#rHasta').value;
-  for (let off = 1; off >= -24; off--) { const r = rangoCorte(state.modo, off); if (r[0] === d && r[1] === h) return state.modo + ' ' + r[1].slice(0, 7); }
+  for (let off = 1; off >= -24; off--) { const k = claveOff(state.modo, off), r = comprasDe(k); if (r && r[0] === d && r[1] === h) return k; }
   return null;
 }
 function ecDe(lista, desde, hasta) { const k = corteActivo(); return k ? estadoCuenta(lista, k, k, '_c') : estadoCuenta(lista, desde, hasta); }
 function enPeriodo(m, desde, hasta) { const k = corteActivo(); return k ? m._c === k : (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta); }
-function etiquetaModo() { const k = corteActivo(); return k ? etqPago(k) : state.modo === 'BAC' ? 'Tarjetas BAC' : state.modo === 'Banpro' ? 'Tarjetas Banpro' : ''; }
-// Día de corte de cada banco (las compras hasta ese día entran al estado que se paga el 15 / el 30).
-function diaCorte(banco) {
-  const ds = state.datos.tarjetas.filter(t => t.banco === banco).map(t => corteTarjeta(t.nombre, banco));
-  return ds.length ? Math.max(...ds) : (banco === 'BAC' ? 3 : 13);
-}
-function textoCortes(banco) {
-  const g = {};
-  state.datos.tarjetas.filter(t => t.banco === banco).forEach(t => { const d = corteTarjeta(t.nombre, banco); (g[d] = g[d] || []).push(t.nombre); });
-  return Object.keys(g).sort((a, b) => a - b).map(d => g[d].join(' y ') + (g[d].length > 1 ? ' cortan el ' : ' corta el ') + d).join('; ');
-}
-function diaPago(banco, y, m) { const ult = new Date(y, m + 1, 0).getDate(); return Math.min(banco === 'BAC' ? 15 : 30, ult); }
-const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-// off = 0: estado en curso; -1: el último cerrado; -2: el anterior…
-function rangoCorte(banco, off) {
-  const h = new Date(), c = diaCorte(banco);
-  const m = (h.getDate() <= c ? h.getMonth() : h.getMonth() + 1) + off; // mes en que se paga
-  return [isoDe(new Date(h.getFullYear(), m - 1, c + 1)), isoDe(new Date(h.getFullYear(), m, c))];
-}
-function etqCorte(off) {
-  const f = new Date(rangoCorte(state.modo, off)[1] + 'T12:00');
-  return 'Pago ' + diaPago(state.modo, f.getFullYear(), f.getMonth()) + ' ' + MES3[f.getMonth()];
+function etiquetaModo() { const k = corteActivo(); if (k) return etqPago(k); const e = estadoPorId(state.modo); return e ? 'Tarjetas ' + e.nombre : ''; }
+function etqCorte(off) { return etqPago(claveOff(state.modo, off), true); }
+function textoEstado(e) { return `${e.tarjetas.join(' y ')} cortan el ${e.corte} y se paga el ${e.pago}${e.pago <= e.corte ? ' del mes siguiente' : ''}`.replace(/^(\S+) cortan/, (x, n) => e.tarjetas.length > 1 ? x : n + ' corta'); }
+function pintarModos() {
+  const cont = $('#modoSeg');
+  const html = '<button data-v="general">General</button>' + estados().map(e => `<button data-v="${esc(e.id)}">${esc(e.nombre)}<small>paga ${e.pago}</small></button>`).join('');
+  if (!cont.dataset.listo) { cont.innerHTML = html; cont.dataset.listo = '1'; }
+  else estados().forEach(e => { const b = cont.querySelector(`[data-v="${e.id}"] small`); if (b) b.textContent = 'paga ' + e.pago; });
+  $$('#modoSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === state.modo));
 }
 function pintarPresets() {
   const p = state.modo === 'general'
@@ -424,19 +447,19 @@ function pintarPresets() {
     const r = rango(c.dataset.p); $('#rDesde').value = r[0]; $('#rHasta').value = r[1];
     $$('#presets .chip').forEach(x => x.classList.toggle('on', x === c)); pintarResumen();
   });
-  const c = diaCorte(state.modo);
-  $('#notaCorte').innerHTML = state.modo === 'BAC' ? `Solo tarjetas <b>BAC</b> (Amex, La Colonia) y abonos para BAC. ${textoCortes('BAC')}. Se paga el 15.`
-    : state.modo === 'Banpro' ? `Solo tarjetas <b>Banpro</b> (Uno, Gold, Walmart) y abonos para Banpro. ${textoCortes('Banpro')}. Se paga el 30.`
+  const e = estadoPorId(state.modo);
+  $('#notaCorte').innerHTML = e ? `Solo <b>${esc(e.tarjetas.join(', '))}</b> (${esc(e.banco)}) y los abonos aplicados a este estado de cuenta. ${esc(textoEstado(e))}.`
     : 'Todos los gastos y abonos, de todas las tarjetas.';
 }
 function pintarCortes() {
-  const ts = state.datos.tarjetas.filter(t => t.banco === 'BAC' || t.banco === 'Banpro');
-  $('#aCortes').innerHTML = ts.map(t => `<div><label class="lbl">${esc(t.nombre)} <span class="hint">${esc(t.banco)}</span></label>
-    <input type="number" min="1" max="28" inputmode="numeric" data-t="${esc(t.nombre)}" value="${corteTarjeta(t.nombre, t.banco)}"></div>`).join('');
+  $('#aCortes').innerHTML = estados().map(e => `<div class="estado-cfg"><div class="lbl" style="margin-top:6px">${esc(e.nombre)} <span class="hint">${esc(e.tarjetas.join(', '))}</span></div>
+    <div class="row2"><label class="mini">Corta el<input type="number" min="1" max="28" inputmode="numeric" data-e="${esc(e.id)}" data-k="corte" value="${e.corte}"></label>
+    <label class="mini">Se paga el<input type="number" min="1" max="31" inputmode="numeric" data-e="${esc(e.id)}" data-k="pago" value="${e.pago}"></label></div></div>`).join('');
   $$('#aCortes input').forEach(i => i.onchange = () => {
-    const v = Math.round(Number(i.value)); if (!(v >= 1 && v <= 28)) return toast('Pon un día del 1 al 28');
-    const g = LS.get('cortesTarjeta', {}); g[i.dataset.t] = v; LS.set('cortesTarjeta', g);
-    toast('Corte de ' + i.dataset.t + ' guardado: día ' + v); if (state.modo !== 'general') pintarPresets();
+    const v = Math.round(Number(i.value)), max = i.dataset.k === 'corte' ? 28 : 31;
+    if (!(v >= 1 && v <= max)) return toast('Pon un día del 1 al ' + max);
+    const c = LS.get('estadosCfg', {}); c[i.dataset.e] = Object.assign({}, c[i.dataset.e], { [i.dataset.k]: v }); LS.set('estadosCfg', c);
+    toast('Guardado'); pintarModos(); if (state.modo !== 'general') pintarPresets();
   });
 }
 
@@ -521,8 +544,8 @@ function linkPublico(p, desde, hasta, corteK) {
   let u = base + 'resumen.html?t=' + encodeURIComponent(p.token);
   if (desde) u += '&d=' + desde;
   if (hasta) u += '&h=' + hasta;
-  if (state.modo !== 'general') u += '&b=' + state.modo;
-  const k = corteK === undefined ? corteActivo() : corteK; if (k) u += '&c=' + encodeURIComponent(k) + '&cd=' + diaCorte(state.modo);
+  if (state.modo !== 'general') u += '&b=' + encodeURIComponent(state.modo);
+  const k = corteK === undefined ? corteActivo() : corteK; if (k) u += '&c=' + encodeURIComponent(k);
   if (!window.APP_CONFIG.url && cfg().url) u += '&u=' + encodeURIComponent(cfg().url);
   return u;
 }
@@ -544,7 +567,7 @@ function pintarDetalle() {
   if (state.detPer === 'pend') { ec = pendienteDe(lista); desde = ec.periodo.length ? ec.periodo[0].fecha : ''; }
   else if (state.detPer === 'res') { corteK = kRes; desde = $('#rDesde').value; hasta = $('#rHasta').value; ec = estadoCuenta(lista, kRes, kRes, '_c'); }
   else ec = estadoCuenta(lista, '', '');
-  const etq = corteK ? etqPago(corteK) : state.modo === 'general' ? '' : 'Tarjetas ' + state.modo;
+  const etq = corteK ? etqPago(corteK) : estadoPorId(state.modo) ? 'Tarjetas ' + estadoPorId(state.modo).nombre : '';
   $('#detNombre').textContent = p.nombre + (etq ? ' · ' + etq : '');
   $('#detPerNota').textContent = state.detPer === 'pend'
     ? (ec.periodo.length ? 'Todo lo que forma su deuda actual, desde ' + fechaLarga(desde) + '.' : 'No debe nada. ✓')
@@ -582,7 +605,13 @@ async function enviarCorreo(btn, persona, desde, hasta, corteK, etq) {
   if (!confirm('Se enviará el resumen' + (persona ? ' de ' + persona : ' de todos') + (etq ? ' (' + etq + ')' : '') + ' a tu correo y se guardará una copia en tu Google Drive. ¿Continuar?')) return;
   await conEspera(btn, async () => {
     toast('Preparando… puede tardar unos segundos');
-    const r = await api('exportar', { persona, desde, hasta, banco: state.modo === 'general' ? '' : state.modo, corte: corteK, dias: diasCorte() });
+    // En una pestaña de estado de cuenta se mandan los movimientos exactos (así el servicio no tiene que calcular cortes).
+    let extra = {};
+    if (state.modo !== 'general') {
+      const ids = movsModo().filter(m => (!persona || m.persona === persona) && (corteK ? m._c === corteK : (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta))).map(m => m.id);
+      extra = { ids, etq, desde: corteK ? '' : desde, hasta: corteK ? '' : hasta };
+    }
+    const r = await api('exportar', Object.assign({ persona, desde, hasta, banco: '', corte: '' }, extra));
     return r;
   }, r => r && r.correo ? 'Enviado a ' + r.correo + ' ✓ y guardado en Drive' : '');
 }
@@ -691,12 +720,13 @@ function iniciar() {
   $('#btnGuardar').onclick = guardar;
   $$('nav.tabs button').forEach(b => b.onclick = () => { if (b.dataset.v === 'resumen') state.detalle = null; irA(b.dataset.v); });
   ['#mPersona', '#mTarjeta', '#mQuien', '#mBuscar'].forEach(s => $(s).addEventListener('input', pintarMovs));
+  pintarModos();
   segmento('#modoSeg', v => {
     state.modo = v; state.detalle = null; pintarPresets();
     const r = rango(v === 'general' ? 'mes' : 'c-1'); $('#rDesde').value = r[0]; $('#rHasta').value = r[1];
     const ch = $(`#presets [data-p="${v === 'general' ? 'mes' : 'c-1'}"]`); if (ch) ch.classList.add('on'); pintarResumen();
   });
-  segmento('#abonoSeg', v => { state.abonoBanco = v; });
+  $('#fMonto').addEventListener('input', () => { if (state.tipo === 'abono') pintarAbonoCortes(); });
   iniciarAnalisis();
   $('#fDesc').addEventListener('input', avisoDesc);
   $('#btnFotoCam').onclick = () => $('#fFotoCam').click();

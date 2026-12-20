@@ -7,7 +7,7 @@
 <title>Resumen de gastos</title>
 <meta name="theme-color" content="#1a2f7a">
 <link rel="icon" href="icons/icon-192.png?v=2">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 <style>
   body { padding-bottom: 24px; }
   .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
@@ -32,14 +32,15 @@
     <button class="btn ghost noprint" onclick="window.print()">Imprimir / guardar PDF</button>
   </div>
 </main>
-<script src="config.js?v=19"></script>
-<script src="common.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="common.js?v=20"></script>
 <script>
 (async function () {
   const q = new URLSearchParams(location.search);
-  const token = q.get('t'), desde = q.get('d') || '', hasta = q.get('h') || '', banco = q.get('b') || '';
-  const corte = q.get('c') || '', cd = Number(q.get('cd')) || 0;
-  const etq = corte ? etqPago(corte) : banco ? 'Tarjetas ' + banco : '';
+  const token = q.get('t'), desde = q.get('d') || '', hasta = q.get('h') || '', grupo = q.get('b') || '';
+  const corte = normCorte(q.get('c') || '');
+  const eG = estadoPorId(grupo);
+  const etq = corte ? etqPago(corte) : eG ? 'Tarjetas ' + eG.nombre : grupo ? 'Tarjetas ' + grupo : '';
   if (q.get('u') && !(window.APP_CONFIG && window.APP_CONFIG.url)) window.APP_CONFIG = { url: q.get('u') };
   const fallo = msg => { document.getElementById('cargando').textContent = msg; };
   if (!token) return fallo('Este link no es válido.');
@@ -48,8 +49,8 @@
     document.title = 'Resumen – ' + d.persona;
     document.getElementById('nombre').textContent = 'Resumen – ' + d.persona;
     document.getElementById('periodo').textContent = (etq ? etq + ' · ' : '') + ((desde || hasta) ? ('Del ' + (fechaLarga(desde) || 'inicio') + ' al ' + (fechaLarga(hasta) || 'hoy')) : 'Todos los movimientos');
-    const dias = {}; if (banco && cd) dias[banco] = cd;
-    const movs = (banco ? d.movs.filter(m => m.banco === banco) : d.movs).map(m => Object.assign({ _c: corteDe(m, null, dias) }, m));
+    const enGrupo = m => { const g = grupoDe(m); return grupo === 'Banpro' ? (g === 'Walmart' || g === 'UnoGold') : g === grupo; };
+    const movs = (grupo ? d.movs.filter(enGrupo) : d.movs).map(m => Object.assign({ _c: corteDe(m) }, m));
     const ec = corte ? estadoCuenta(movs, corte, corte, '_c') : estadoCuenta(movs, desde, hasta);
     document.getElementById('saldoFinal').textContent = textoMontos(ec.final);
     const kv = [];

@@ -147,6 +147,12 @@ nav.tabs button.on svg { background: var(--brand-soft); border-radius: 10px; pad
 .seg.modos button { font-size: 13.5px; padding: 11px 4px; white-space: normal; line-height: 1.15; }
 .seg.modos button[data-v=BAC].on { background: linear-gradient(135deg, #b0122f, var(--bac)); color: #fff; }
 .seg.modos button[data-v=Banpro].on { background: linear-gradient(135deg, #067a59, var(--banpro)); color: #fff; }
+.seg.modos button[data-v=Walmart].on, .seg.modos button[data-v=UnoGold].on { background: linear-gradient(135deg, #067a59, var(--banpro)); color: #fff; }
+.seg.modos button small { display: block; font-size: 11px; font-weight: 600; opacity: .8; margin-top: 2px; }
+#abonoCortes .chip { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+#abonoCortes .chip small { margin-left: 0; }
+label.mini { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+label.mini input { margin-top: 4px; }
 .seg.modos button[data-v=general].on { background: var(--grad); color: #fff; }
 pre.wa { white-space: pre-wrap; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; font-size: 13.5px; margin: 12px 0 0; max-height: 240px; overflow: auto; }
 details.mas summary { cursor: pointer; color: var(--brand-2); font-weight: 700; font-size: 14px; margin-top: 12px; }

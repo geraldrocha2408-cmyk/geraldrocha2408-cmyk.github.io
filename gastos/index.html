@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos RS">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <header class="top">
@@ -55,12 +55,9 @@
       </div>
 
       <div id="bloqueAbono" class="hidden">
-        <label class="lbl">¿Para qué corte es el abono?</label>
-        <div class="seg" id="abonoSeg">
-          <button data-v="" class="on">General</button>
-          <button data-v="BAC">BAC (15)</button>
-          <button data-v="Banpro">Banpro (30)</button>
-        </div>
+        <label class="lbl">¿A qué estado de cuenta se aplica?</label>
+        <div class="chips" id="abonoCortes"></div>
+        <div class="hint" id="abonoHint"></div>
         <label class="lbl">Foto del comprobante</label>
         <input type="file" id="fFotoCam" accept="image/*" capture="environment" hidden>
         <input type="file" id="fFotoGal" accept="image/*" hidden>
@@ -118,9 +115,6 @@
   <!-- RESUMEN -->
   <section id="v-resumen" class="view">
     <div class="seg modos" id="modoSeg" style="margin-bottom:12px">
-      <button data-v="general" class="on">General</button>
-      <button data-v="BAC">Corte 15 · BAC</button>
-      <button data-v="Banpro">Corte 30 · Banpro</button>
     </div>
     <div class="card">
       <div class="hint" id="notaCorte" style="margin:0 0 10px"></div>
@@ -293,9 +287,9 @@
       <div class="hint">Para quitar o renombrar, edítalo en el Google Sheet (columna Activo = no).</div>
     </div>
     <div class="card">
-      <h2>Días de corte</h2>
-      <div class="row2" id="aCortes"></div>
-      <div class="hint">Día de corte de cada tarjeta: último día de compras que entra en el estado de cuenta (lo ves en el estado del banco como "fecha de corte"). BAC se paga el 15 y Banpro el 30.</div>
+      <h2>Estados de cuenta</h2>
+      <div id="aCortes"></div>
+      <div class="hint">"Corta el": último día de compras que entra en el estado (fecha de corte del banco). "Se paga el": fecha límite de pago; si es antes del corte, es del mes siguiente.</div>
     </div>
     <div class="card" id="cardInstalar">
       <h2>Instalar en este celular</h2>
@@ -317,10 +311,10 @@
 </nav>
 <div id="toast"></div>
 
-<script src="config.js?v=19"></script>
-<script src="common.js?v=19"></script>
-<script src="export.js?v=19"></script>
-<script src="analisis.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="common.js?v=20"></script>
+<script src="export.js?v=20"></script>
+<script src="analisis.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

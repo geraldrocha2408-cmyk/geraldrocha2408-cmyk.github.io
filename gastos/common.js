@@ -157,21 +157,6 @@ function estadoCuenta(movsPersona, desde, hasta, campo) {
   };
 }
 
-// Estado de cuenta al que pertenece un movimiento: "BAC 2026-12" = el que se paga en dic 2026.
-function corteDe(m, mapa, dias) {
-  if (m.corte) return String(m.corte);
-  const b = m.banco || bancoDe(m, mapa); if (!b || !m.fecha) return '';
-  const d = (m.tipo !== 'abono' && (dias || {})['t:' + m.tarjeta]) || (dias || {})[b] || (b === 'BAC' ? 3 : 13);
-  let [y, mo, da] = String(m.fecha).split('-').map(Number);
-  if (da > d) { mo++; if (mo > 12) { mo = 1; y++; } }
-  return b + ' ' + y + '-' + String(mo).padStart(2, '0');
-}
-function etqPago(key) {
-  const m = /^(BAC|Banpro) (\d{4})-(\d{2})$/.exec(key || ''); if (!m) return '';
-  const y = +m[2], mo = +m[3] - 1, ult = new Date(y, mo + 1, 0).getDate();
-  return m[1] + ' · Pago ' + Math.min(m[1] === 'BAC' ? 15 : 30, ult) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][mo] + ' ' + y;
-}
-
 // ---------- nombres de lugares ----------
 // "PEDIDOS YA", "pedidosya", "Pedidos-Ya" → misma clave "pedidosya".
 function claveLugar(s) {
@@ -236,6 +221,75 @@ function distancia(a, b) {
     prev = cur;
   }
   return prev[b.length];
+}
+
+// ---------- estados de cuenta ----------
+// Cada grupo de tarjetas tiene su estado de cuenta: día de corte y día de pago.
+// Clave de un estado: "BAC 2026-12" = el estado de BAC que se paga en dic 2026.
+const ESTADOS_BASE = [
+  { id: 'BAC', nombre: 'BAC', banco: 'BAC', tarjetas: ['Amex', 'La Colonia'], corte: 3, pago: 24 },
+  { id: 'Walmart', nombre: 'Walmart', banco: 'Banpro', tarjetas: ['Walmart'], corte: 10, pago: 4 },
+  { id: 'UnoGold', nombre: 'Uno y Gold', banco: 'Banpro', tarjetas: ['Uno', 'Gold'], corte: 13, pago: 7 }
+];
+function estados() {
+  const cfgE = (typeof LS !== 'undefined' && LS.get('estadosCfg', {})) || {};
+  return ESTADOS_BASE.map(e => Object.assign({}, e, cfgE[e.id] || {}));
+}
+function estadoPorId(id) { return estados().find(e => e.id === id) || null; }
+// Grupo de una tarjeta (una tarjeta nueva de BAC entra con BAC; una nueva de Banpro, con Uno y Gold).
+function grupoDeTarjeta(nombre, banco) {
+  const e = estados().find(x => x.tarjetas.includes(nombre));
+  if (e) return e.id;
+  const b = String(banco || '').toLowerCase();
+  return b.includes('bac') ? 'BAC' : b.includes('banpro') ? 'UnoGold' : '';
+}
+// Las claves viejas "Banpro 2026-11" (se pagaban el 30) pasan al grupo de la tarjeta y al mes siguiente.
+function normCorte(key, m) {
+  const r = /^Banpro (\d{4})-(\d{2})$/.exec(key || '');
+  if (!r) return key || '';
+  let y = +r[1], mo = +r[2] + 1; if (mo > 12) { mo = 1; y++; }
+  const g = (m && m.tipo !== 'abono' && grupoDeTarjeta(m.tarjeta, 'banpro')) || 'UnoGold';
+  return g + ' ' + y + '-' + String(mo).padStart(2, '0');
+}
+// Grupo (estado de cuenta) de un movimiento.
+function grupoDe(m, mapa) {
+  if (m.corte) return normCorte(m.corte, m).split(' ')[0];
+  if (m.tipo === 'abono') { if (estadoPorId(m.tarjeta)) return m.tarjeta; return grupoDeTarjeta('', m.tarjeta); }
+  return grupoDeTarjeta(m.tarjeta, (mapa || {})[m.tarjeta] || m.banco);
+}
+// Mes en que se paga una compra hecha en "fecha" para un estado.
+function clavePorFecha(e, fecha) {
+  let [y, mo, d] = String(fecha).split('-').map(Number);
+  if (d > e.corte) mo++;            // pasó el corte: entra al siguiente
+  if (e.pago <= e.corte) mo++;      // se paga el mes después del corte
+  while (mo > 12) { mo -= 12; y++; }
+  return e.id + ' ' + y + '-' + String(mo).padStart(2, '0');
+}
+// Estado de cuenta al que pertenece un movimiento.
+function corteDe(m, mapa) {
+  if (m.corte) return normCorte(m.corte, m);
+  const g = grupoDe(m, mapa), e = estadoPorId(g);
+  return e && m.fecha ? clavePorFecha(e, m.fecha) : '';
+}
+const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function fechaPagoDe(key) {
+  const r = /^(\S+) (\d{4})-(\d{2})$/.exec(key || ''); if (!r) return null;
+  const e = estadoPorId(r[1]); if (!e) return null;
+  const y = +r[2], mo = +r[3] - 1;
+  return new Date(y, mo, Math.min(e.pago, new Date(y, mo + 1, 0).getDate()));
+}
+// Fechas de compras que entran en un estado (corte anterior + 1 hasta el corte).
+function comprasDe(key) {
+  const r = /^(\S+) (\d{4})-(\d{2})$/.exec(key || ''); if (!r) return null;
+  const e = estadoPorId(r[1]); if (!e) return null;
+  const mc = +r[3] - 1 - (e.pago <= e.corte ? 1 : 0); // mes del corte
+  return [isoDe(new Date(+r[2], mc - 1, e.corte + 1)), isoDe(new Date(+r[2], mc, e.corte))];
+}
+function etqPago(key, corto) {
+  const r = /^(\S+) (\d{4})-(\d{2})$/.exec(key || ''); if (!r) return '';
+  const e = estadoPorId(r[1]); const f = fechaPagoDe(key); if (!e || !f) return key;
+  const t = 'Pago ' + f.getDate() + ' ' + MESES3[f.getMonth()] + (corto ? '' : ' ' + f.getFullYear());
+  return corto ? t : e.nombre + ' · ' + t;
 }
 
 function bancoDe(m, mapa) {
